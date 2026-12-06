@@ -11,7 +11,10 @@ const SINGLES = new Set(['settings', 'counter', 'queue', 'shift', 'logo', 'qris'
 const ID_RE = /^[A-Z0-9]{8}$/;
 const ALPHA = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'; // tanpa I, O, 0, 1 supaya tidak salah ketik
 
-const json = (status, body) => new Response(JSON.stringify(body), { status, headers: { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' } });
+// APK (Capacitor) berjalan dari https://localhost, jadi permintaan ke sini lintas asal (CORS).
+// Aman pakai '*': tidak ada cookie, akses dijaga kode toko + kunci.
+const CORS = { 'Access-Control-Allow-Origin': '*', 'Access-Control-Allow-Methods': 'POST, GET, OPTIONS', 'Access-Control-Allow-Headers': 'Content-Type', 'Access-Control-Max-Age': '86400' };
+const json = (status, body) => new Response(JSON.stringify(body), { status, headers: { 'Content-Type': 'application/json', 'Cache-Control': 'no-store', ...CORS } });
 const sha = s => createHash('sha256').update(String(s)).digest('hex');
 const code = n => Array.from(randomBytes(n), b => ALPHA[b % ALPHA.length]).join('');
 const path = id => `stores/${id}/db.json`;
@@ -72,6 +75,11 @@ function apply(db, body, now) {
 }
 
 export async function POST(request) {
+  try { return await handle(request); }
+  catch (e) { return json(500, { error: 'Server gagal: ' + (e?.message || 'tidak diketahui') }); }
+}
+
+async function handle(request) {
   let body;
   try { body = await request.json(); } catch { return json(400, { error: 'Data tidak valid' }); }
 
@@ -111,3 +119,4 @@ export async function POST(request) {
 }
 
 export function GET() { return json(200, { ok: true, service: 'strukku-sync' }); }
+export function OPTIONS() { return new Response(null, { status: 204, headers: CORS }); }

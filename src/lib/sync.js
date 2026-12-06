@@ -116,7 +116,7 @@ export function syncNow({ quiet = false } = {}) {
       useSync.setState({ busy: false, error: '', last: Date.now(), pending: 0 }); saveMeta();
       return { ok: true, sent: sentN, got };
     } catch (e) {
-      const msg = navigator.onLine === false ? 'Tidak ada internet' : e.message || 'Gagal sinkron';
+      const msg = navigator.onLine === false ? 'Tidak ada internet' : /failed to fetch|networkerror|load failed/i.test(e.message || '') ? 'Tidak bisa menghubungi server. Cek internet lalu coba lagi.' : e.message || 'Gagal sinkron';
       useSync.setState({ busy: false, error: msg });
       return { ok: false, error: msg };
     } finally { running = null; }
@@ -126,7 +126,9 @@ export function syncNow({ quiet = false } = {}) {
 
 // buat toko baru di HP ini (biasanya HP kasir) lalu kirim semua data
 export async function createStore() {
-  const res = await fetch(API, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ action: 'create', name: useStore.getState().settings.storeName }) });
+  let res;
+  try { res = await fetch(API, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ action: 'create', name: useStore.getState().settings.storeName }) }); }
+  catch { throw new Error(navigator.onLine === false ? 'Tidak ada internet' : 'Tidak bisa menghubungi server. Cek internet lalu coba lagi.'); }
   const data = await res.json().catch(() => ({}));
   if (!res.ok) throw new Error(data.error || 'Gagal membuat toko');
   useSync.setState({ store: data.store, key: data.key, since: 0, hashes: {}, device: deviceName(), name: useStore.getState().settings.storeName }); saveMeta();
