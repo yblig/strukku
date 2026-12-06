@@ -1,3 +1,4 @@
+import { Keyboard } from 'lucide-react';
 import { useState } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { ShieldCheck, KeyRound, Trash2, Sun, Moon, Smartphone, Volume2, Vibrate, Type, Download, Upload, AlertTriangle, ChevronDown, Lock, Wallet, BarChart3, Settings, Ban, DoorOpen, Database } from 'lucide-react';
@@ -124,6 +125,7 @@ export function Appearance() {
         <Row icon={Type} title="Tulisan besar" sub="Semua tulisan & tombol jadi lebih besar"><Toggle on={s.bigText} onChange={v => set({ bigText: v })} /></Row>
         <Row icon={Volume2} title="Suara tombol" sub="Bunyi saat menekan & bayar" color="var(--info)" bg="var(--info-soft)"><Toggle on={s.sound} onChange={v => set({ sound: v })} /></Row>
         <Row icon={Vibrate} title="Getar" sub="Getaran halus saat menekan" color="#8E5BD8" bg="color-mix(in srgb, #8E5BD8 14%, var(--surface))"><Toggle on={s.haptics} onChange={v => set({ haptics: v })} /></Row>
+        <Row icon={Keyboard} title="Pintasan keyboard" sub="F2 cari · F4 kalkulator · F7 scan · F8 manual · F9 bayar · F10 tahan" color="var(--primary)" bg="var(--primary-soft)"><Toggle on={s.shortcuts !== false} onChange={v => set({ shortcuts: v })} /></Row>
       </div>
     </Page>
   );

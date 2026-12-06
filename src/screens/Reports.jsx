@@ -24,6 +24,15 @@ export default function Reports() {
   const busy = usePrinter(p => p.busy);
   const [from, to, label] = rangeOf(period, range);
   const rep = useMemo(() => computeReport(st, from, to, label), [st.sales, st.finance, period, range]);
+  // periode sebelumnya dengan panjang yang sama, untuk perbandingan naik / turun
+  const prev = useMemo(() => { if (!from || period === 'all') return null; const len = to - from; return computeReport(st, from - len, from, 'sebelumnya'); }, [st.sales, st.finance, period, range]);
+  const topCust = useMemo(() => {
+    const m = new Map();
+    st.sales.forEach(x => { if (x.status === 'void' || x.date < from || x.date >= to || !(x.customerId || x.customer)) return; const k = x.customerId || x.customer.toLowerCase(); const v = m.get(k) || { name: x.customer || 'Tanpa nama', id: x.customerId, amount: 0, count: 0 }; v.amount += x.total; v.count++; m.set(k, v); });
+    return [...m.values()].sort((a, b) => b.amount - a.amount).slice(0, 10);
+  }, [st.sales, period, range]);
+  const delta = (cur, old) => { if (!prev) return null; if (!old) return cur ? 'baru' : null; const p = Math.round(((cur - old) / Math.abs(old)) * 100); return p; };
+  const Delta = ({ cur, old }) => { const d = delta(cur, old); if (d == null) return null; if (d === 'baru') return <span className="tiny bold" style={{ opacity: 0.9 }}> ▲ baru</span>; return <span className="tiny bold" style={{ color: d >= 0 ? 'var(--income)' : 'var(--expense)', marginLeft: 4 }}>{d >= 0 ? '▲' : '▼'} {Math.abs(d)}%</span>; };
   const series = useMemo(() => dailySeries(st, 7), [st.sales, st.finance]);
   const margin = rep.omzet ? Math.round((rep.gross / rep.omzet) * 100) : 0;
 
@@ -73,12 +82,13 @@ export default function Reports() {
           <div className="row"><TrendingUp size={20} /><span className="small bold" style={{ opacity: 0.9 }}>Laba bersih · {label}</span></div>
           <div className="num" style={{ fontSize: '2.1rem', fontWeight: 800, margin: '6px 0 2px' }}>{rp(rep.net)}</div>
           <div className="small" style={{ opacity: 0.9 }}>Penjualan {rp(rep.omzet)} · margin {margin}%</div>
+          {prev && <div className="tiny mt8" style={{ opacity: 0.9, background: 'rgba(255,255,255,.16)', borderRadius: 10, padding: '6px 10px' }}>Dibanding periode sebelumnya: penjualan {delta(rep.omzet, prev.omzet) === 'baru' ? 'baru' : `${delta(rep.omzet, prev.omzet) >= 0 ? '▲' : '▼'} ${Math.abs(delta(rep.omzet, prev.omzet) || 0)}%`} ({rp(prev.omzet)}) · laba {delta(rep.net, prev.net) === 'baru' ? 'baru' : `${delta(rep.net, prev.net) >= 0 ? '▲' : '▼'} ${Math.abs(delta(rep.net, prev.net) || 0)}%`}</div>}
         </motion.div>
         <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 10, marginTop: 10 }}>
-          <Stat label="Penjualan (omzet)" value={rp(rep.omzet)} sub={`${rep.count} transaksi`} />
+          <Stat label="Penjualan (omzet)" value={<>{rp(rep.omzet)}<Delta cur={rep.omzet} old={prev?.omzet} /></>} sub={`${rep.count} transaksi${prev ? ` · sebelumnya ${prev.count}` : ''}`} />
           <Stat label="Modal barang" value={rp(rep.cost)} sub="dari harga modal produk" />
           <Stat label="Laba kotor" value={rp(rep.gross)} color="var(--income)" sub="penjualan − modal" />
-          <Stat label="Rata-rata / transaksi" value={rp(rep.avg)} sub={`${rep.qty} barang terjual`} />
+          <Stat label="Rata-rata / transaksi" value={<>{rp(rep.avg)}<Delta cur={rep.avg} old={prev?.avg} /></>} sub={`${rep.qty} barang terjual`} />
           <Stat label="Pemasukan lain" value={rp(rep.otherIn)} color="var(--income)" />
           <Stat label="Pengeluaran" value={rp(rep.out)} color="var(--expense)" />
         </div>
@@ -138,6 +148,15 @@ export default function Reports() {
                 );
               })}
             </div>
+          </>}
+          {topCust.length > 0 && <>
+            <div className="section-title">Pelanggan terbaik</div>
+            <div className="list">{topCust.map((c, i) => (
+              <button key={c.id || c.name} className="li" onClick={() => c.id && nav.push('customer', { id: c.id })}>
+                <div className="ic" style={{ background: i < 3 ? 'var(--accent-soft)' : 'var(--bg2)', color: i < 3 ? '#C27C00' : 'var(--muted)', fontWeight: 800 }}>{i + 1}</div>
+                <div className="grow" style={{ minWidth: 0, textAlign: 'left' }}><div className="t ellipsis">{c.name}</div><div className="s">{c.count}× transaksi</div></div>
+                <span className="bold num">{rp(c.amount)}</span>
+              </button>))}</div>
           </>}
           {rep.top.length > 0 && <>
             <div className="section-title">Produk terlaris</div>

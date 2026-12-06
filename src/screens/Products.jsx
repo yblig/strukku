@@ -7,6 +7,7 @@ import { fx } from '../lib/fx.js';
 import { shareFile, toCsv, pickFile, readText } from '../lib/share.js';
 import { Page, Header, Sheet, Field, MoneyInput, Toggle, Empty, NumInput, Seg, useSelection, useLongPress, CheckCircle, SelectHeader, ActionBar, ActionBtn } from '../components/ui.jsx';
 import { ArtBox } from '../components/art.jsx';
+import { printPriceLabel } from './Extras.jsx';
 
 const EMOJIS = ['🍛', '🍚', '🍜', '🍝', '🍗', '🍖', '🥩', '🍳', '🥚', '🍲', '🥣', '🍢', '🍡', '🥟', '🍔', '🌭', '🍕', '🥪', '🌮', '🍞', '🥐', '🍰', '🧁', '🍩', '🍪', '🍫', '🍬', '🍦', '🍧', '🍌', '🍊', '🍉', '🥭', '🥑', '🥔', '🌽', '🥬', '🌶️', '🧅', '🍘', '🥜', '☕', '🍵', '🧋', '🥤', '🧃', '🥛', '💧', '🍺', '🧊', '🥡', '📦', '🧴', '🧼', '🧻', '🪥', '💊', '🔋', '💡', '✂️', '👕', '👗', '👟', '💄', '📱', '🎁', '⛽', '🧺'];
 const num = v => Number(String(v ?? '').replace(',', '.')) || 0;
@@ -44,7 +45,7 @@ export function ProductSheet({ product, onClose }) {
   const [emo, setEmo] = useState(false);
   const [newCat, setNewCat] = useState('');
   const [restock, setRestock] = useState(null);
-  useEffect(() => { if (product) { setNewCat(''); setF({ name: '', price: 0, cost: 0, catId: categories[0]?.id || null, emoji: '', stock: null, fav: false, hidden: false, sku: '', wsMin: 0, wsPrice: 0, unit: useStore.getState().settings.bizType === 'laundry' ? 'kg' : 'pcs', ...product }); setEmo(false); } }, [product]);
+  useEffect(() => { if (product) { setNewCat(''); setF({ name: '', price: 0, cost: 0, catId: categories[0]?.id || null, emoji: '', stock: null, fav: false, hidden: false, sku: '', wsMin: 0, wsPrice: 0, unit: 'pcs', ...product }); setEmo(false); } }, [product]);
   const isEdit = !!product?.id;
   const live = useStore(s => (product?.id ? s.products.find(p => p.id === product.id) : null));
   const save = () => {
@@ -140,7 +141,19 @@ export function ProductSheet({ product, onClose }) {
             <div className="row"><div className="grow"><div className="bold">Produk favorit</div><div className="tiny muted">Tampil paling depan di kasir</div></div><Toggle on={f.fav} onChange={v => setF({ ...f, fav: v })} /></div>
             <div className="divider" />
             <div className="row"><div className="grow"><div className="bold">Sembunyikan dari kasir</div><div className="tiny muted">Untuk barang yang sedang tidak dijual</div></div><Toggle on={!!f.hidden} onChange={v => setF({ ...f, hidden: v })} /></div>
+            <div className="divider" />
+            <div className="row"><div className="grow"><div className="bold">Minimal order</div><div className="tiny muted">Kurang dari ini tetap dihitung minimal, misal min 3 kg</div></div><Toggle on={!!f.minQty} onChange={on => setF({ ...f, minQty: on ? (isDec(f.unit) ? 3 : 2) : 0 })} /></div>
+            {!!f.minQty && <div className="mt12" style={{ width: 160 }}><Field label={`Minimal (${f.unit || 'pcs'})`}><input className="input num" inputMode="decimal" value={decIn(f.minQty)} onChange={e => setF({ ...f, minQty: num(e.target.value) })} /></Field></div>}
+            {useStore.getState().settings.trackOrders && <>
+              <div className="divider" />
+              <Field label="Lama pengerjaan" hint="Estimasi selesai di kasir otomatis mengikuti layanan paling lama">
+                <div className="row gap8" style={{ flexWrap: 'wrap' }}>
+                  {[[null, 'Ikut bawaan'], [0, 'Hari ini'], [1, '1 hari'], [2, '2 hari'], [3, '3 hari'], [5, '5 hari'], [7, '7 hari']].map(([d, l]) => <button key={l} className={'chip' + ((f.days ?? null) === d ? ' on' : '')} onClick={() => setF({ ...f, days: d })}>{l}</button>)}
+                </div>
+              </Field>
+            </>}
           </div>
+          {isEdit && <button className="btn outline block mt12" onClick={async () => { try { if (await printPriceLabel(f) !== 'web') { fx('print'); toast('Label harga dicetak'); } } catch (e) { fx('error'); toast(e.message, { type: 'error' }); } }}><Tag size={19} /> Cetak label harga + QR</button>}
         </>}
       </Sheet>
       <RestockSheet product={restock} onClose={() => setRestock(null)} />
@@ -276,9 +289,9 @@ function ProductRow({ p, cat, low, sel, onOpen }) {
   );
 }
 
-export function Products({ filter: initFilter = 'all' }) {
+export function Products({ filter: initFilter = 'all', q: initQ = '' }) {
   const products = useStore(s => s.products); const categories = useStore(s => s.categories); const low = useStore(s => s.settings.lowStock);
-  const [q, setQ] = useState(''); const [filter, setFilter] = useState(initFilter);
+  const [q, setQ] = useState(initQ); const [filter, setFilter] = useState(initFilter);
   const [sort, setSort] = useState('name');
   const [edit, setEdit] = useState(null);
   const [bulk, setBulk] = useState(null);

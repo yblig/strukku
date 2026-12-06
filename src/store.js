@@ -54,8 +54,24 @@ export const DEFAULT_SETTINGS = {
   dailyTarget: 0,
   cashiers: [],
   lastBackup: 0,
-  extraLabel: 'Ongkos kirim'
+  extraLabel: 'Ongkos kirim',
+  // ---- fitur tambahan v1.4 ----
+  pointsOn: false, pointEvery: 10000, pointValue: 100,
+  expressPct: 50,
+  parfums: ['Lavender', 'Sakura', 'Downy Biru', 'Bunga Segar', 'Tanpa pewangi'],
+  staleDays: 3,
+  bankInfo: '', bankOnReceipt: true, stampOn: true,
+  waReadyTpl: '', waNotaTpl: '', ownerPhone: '',
+  custGroups: ['Member', 'Langganan', 'Hotel / Kos', 'Kantor'],
+  budgets: {},
+  shortcuts: true
 };
+
+export const WA_DEFAULTS = {
+  ready: 'Halo {nama}, {jenis} Anda di {toko} ({no}) sudah selesai dan siap diambil. {bayar}{rak} Terima kasih 🙏',
+  nota: 'Halo {nama}, terima kasih sudah berbelanja di {toko}. No. nota {no}, total {total}. {selesai}'
+};
+export function fillTpl(tpl, vars) { return String(tpl || '').replace(/\{(\w+)\}/g, (m, k) => (vars[k] != null ? String(vars[k]) : '')).replace(/[ \t]{2,}/g, ' ').trim(); }
 
 // ---------- business types & units ----------
 export const UNITS = [
@@ -110,7 +126,8 @@ export const METHODS = [
   { id: 'cash', name: 'Tunai' },
   { id: 'qris', name: 'QRIS' },
   { id: 'transfer', name: 'Transfer' },
-  { id: 'ewallet', name: 'E-Wallet' }
+  { id: 'ewallet', name: 'E-Wallet' },
+  { id: 'saldo', name: 'Saldo' }
 ];
 export const methodName = id => (METHODS.find(m => m.id === id) || { name: id === 'debt' ? (useStore.getState().settings.trackOrders ? 'Bayar nanti' : 'Kasbon') : id }).name;
 
@@ -179,7 +196,7 @@ export function sampleData(type = 'food') {
   return { categories: cats, products };
 }
 
-const emptyCart = () => ({ items: [], discType: 'pct', discVal: 0, customer: '', customerId: null, phone: '', address: '', note: '', heldId: null, due: null, extra: 0 });
+const emptyCart = () => ({ items: [], discType: 'pct', discVal: 0, customer: '', customerId: null, phone: '', address: '', note: '', heldId: null, due: null, extra: 0, voucher: '', pointsUsed: 0, express: false, pcs: 0, parfum: '', delivery: false, photos: [], dueManual: false });
 
 const blank = () => ({
   v: SCHEMA,
@@ -195,19 +212,46 @@ const blank = () => ({
   shifts: [],
   shift: null,
   queue: { day: 0, n: 0 },
+  vouchers: [], payables: [], bills: [], todos: [], activity: [], deposits: [],
   cart: emptyCart()
 });
+
+const EXTRA_KEYS = ['vouchers', 'payables', 'bills', 'todos', 'activity', 'deposits'];
+
+// voucher: { code, type: 'pct'|'rp', value, min, until, maxUses, used, active }
+export function checkVoucher(st, code, subtotal) {
+  const c = String(code || '').trim().toUpperCase(); if (!c) return { ok: false, err: '' };
+  const v = (st.vouchers || []).find(x => x.code.toUpperCase() === c);
+  if (!v || v.active === false) return { ok: false, err: 'Kode voucher tidak ditemukan' };
+  if (v.until && Date.now() > v.until) return { ok: false, err: 'Voucher sudah kedaluwarsa' };
+  if (v.maxUses && (v.used || 0) >= v.maxUses) return { ok: false, err: 'Kuota voucher sudah habis' };
+  if (v.min && subtotal < v.min) return { ok: false, err: `Minimal belanja Rp${v.min.toLocaleString('id-ID')}`, v };
+  return { ok: true, v };
+}
 
 // Effective unit price: wholesale (grosir) price kicks in at the minimum quantity
 export const unitPrice = i => (i.wsMin && i.wsPrice && !i.priceEdited && i.qty >= i.wsMin ? i.wsPrice : i.price);
 
 export function calcCart(cart, s) {
-  const lines = cart.items.map(i => { const price = unitPrice(i); return { ...i, basePrice: i.price, price, grosir: price !== i.price, total: Math.max(0, Math.round(price * i.qty) - (i.disc || 0)) }; });
+  const lines = cart.items.map(i => {
+    const price = unitPrice(i);
+    const charge = i.minQty && i.qty > 0 && i.qty < i.minQty ? i.minQty : i.qty; // minimal order
+    return { ...i, basePrice: i.price, price, grosir: price !== i.price, charge, minApplied: charge !== i.qty, total: Math.max(0, Math.round(price * charge) - (i.disc || 0)) };
+  });
   const subtotal = lines.reduce((a, l) => a + l.total, 0);
   const qty = lines.reduce((a, l) => a + (isDec(l.unit) ? 1 : l.qty), 0); // item count (a weighed line counts once)
   let discount = cart.discType === 'pct' ? Math.round(subtotal * (Number(cart.discVal) || 0) / 100) : Number(cart.discVal) || 0;
   discount = Math.min(discount, subtotal);
-  const after = subtotal - discount;
+  const st = useStore.getState();
+  const vc = cart.voucher ? checkVoucher(st, cart.voucher, subtotal) : { ok: false, err: '' };
+  let vDisc = 0;
+  if (vc.ok) vDisc = Math.min(subtotal - discount, vc.v.type === 'pct' ? Math.round(subtotal * vc.v.value / 100) : vc.v.value);
+  const cust = cart.customerId ? st.customers.find(x => x.id === cart.customerId) : null;
+  const maxPts = s.pointsOn && cust ? Math.max(0, cust.points || 0) : 0;
+  const pointsUsed = Math.min(maxPts, Math.max(0, Math.floor(Number(cart.pointsUsed) || 0)));
+  const pDisc = Math.min(subtotal - discount - vDisc, pointsUsed * (Number(s.pointValue) || 0));
+  const express = cart.express ? Math.round(subtotal * (Number(s.expressPct) || 0) / 100) : 0;
+  const after = subtotal - discount - vDisc - pDisc + express;
   const service = Math.round(after * (Number(s.servicePct) || 0) / 100);
   const tax = Math.round((after + service) * (Number(s.taxPct) || 0) / 100);
   const extra = Math.max(0, Number(cart.extra) || 0);
@@ -217,7 +261,7 @@ export function calcCart(cart, s) {
   const roundAdj = total - raw;
   const cost = Math.round(lines.reduce((a, l) => a + (l.cost || 0) * l.qty, 0));
   const saved = Math.round(lines.reduce((a, l) => a + (l.basePrice - l.price) * l.qty + (l.disc || 0), 0) + discount);
-  return { lines, subtotal, qty, discount, service, tax, extra, roundAdj, total, cost, saved };
+  return { lines, subtotal, qty, discount, service, tax, extra, roundAdj, total, cost, saved, vDisc, voucherErr: cart.voucher && !vc.ok ? vc.err : '', voucher: vc.ok ? vc.v : null, pointsUsed: pDisc ? pointsUsed : 0, pDisc, express, maxPts };
 }
 
 function logPush(log, entries) {
@@ -226,18 +270,19 @@ function logPush(log, entries) {
 }
 
 export function shiftSummary(st, sh) {
-  const from = sh.openAt, to = sh.closeAt || Date.now();
+  const from = sh.openAt, to = sh.closeAt || Date.now() + 1;
   const sales = st.sales.filter(x => x.date >= from && x.date < to && x.status !== 'void');
   const cashSales = sales.filter(x => x.method === 'cash').reduce((a, x) => a + x.total, 0);
-  const nonCash = sales.filter(x => x.method !== 'cash' && x.method !== 'debt').reduce((a, x) => a + x.total, 0);
+  const nonCash = sales.filter(x => x.method !== 'cash' && x.method !== 'debt' && x.method !== 'saldo').reduce((a, x) => a + x.total, 0);
   let cashDebtPaid = 0;
   st.sales.forEach(x => (x.payments || []).forEach(p => { if (p.date >= from && p.date < to && (p.method || 'cash') === 'cash') cashDebtPaid += p.amount; }));
   const fin = st.finance.filter(f => f.date >= from && f.date < to);
   const otherIn = fin.filter(f => f.type === 'in').reduce((a, f) => a + f.amount, 0);
   const out = fin.filter(f => f.type === 'out').reduce((a, f) => a + f.amount, 0);
   const debtNew = sales.filter(x => x.method === 'debt').reduce((a, x) => a + x.total, 0);
-  const expected = (sh.openCash || 0) + cashSales + cashDebtPaid + otherIn - out;
-  return { count: sales.length, omzet: sales.reduce((a, x) => a + x.total, 0), cashSales, nonCash, cashDebtPaid, otherIn, out, debtNew, expected };
+  const depositIn = (st.deposits || []).filter(d => d.date >= from && d.date < to && (d.method || 'cash') === 'cash').reduce((a, d) => a + d.amount, 0);
+  const expected = (sh.openCash || 0) + cashSales + cashDebtPaid + otherIn + depositIn - out;
+  return { depositIn, count: sales.length, omzet: sales.reduce((a, x) => a + x.total, 0), cashSales, nonCash, cashDebtPaid, otherIn, out, debtNew, expected };
 }
 
 function receiptNo(s, n, ts) {
@@ -259,9 +304,10 @@ function load() {
 export const useStore = create((set, get) => ({
   ...blank(),
   logo: null,
+  qris: null,
   hydrated: false,
 
-  hydrate() { set({ ...load(), logo: storage.get('logo', null), hydrated: true }); },
+  hydrate() { set({ ...load(), logo: storage.get('logo', null), qris: storage.get('qris', null), hydrated: true }); },
 
   // ---------- settings ----------
   setSettings(patch) { set(st => ({ settings: { ...st.settings, ...patch } })); },
@@ -270,6 +316,8 @@ export const useStore = create((set, get) => ({
 
   // ---------- catalogue ----------
   saveProduct(p) {
+    const old = get().products.find(x => x.id === p.id);
+    if (old && p.price != null && p.price !== old.price) setTimeout(() => get().logAct('harga', `Harga ${old.name}: Rp${(old.price || 0).toLocaleString('id-ID')} → Rp${p.price.toLocaleString('id-ID')}`), 0);
     set(st => {
       const exists = st.products.some(x => x.id === p.id);
       return { products: exists ? st.products.map(x => (x.id === p.id ? { ...x, ...p } : x)) : [...st.products, { id: uid(), sold: 0, created: Date.now(), ...p }] };
@@ -307,7 +355,7 @@ export const useStore = create((set, get) => ({
     set({ products, stockLog: logPush(st.stockLog, logs) });
     return logs.length;
   },
-  deleteProducts(ids) { const set_ = new Set(ids); const st = get(); const removed = st.products.filter(p => set_.has(p.id)); set({ products: st.products.filter(p => !set_.has(p.id)) }); return removed; },
+  deleteProducts(ids) { const set_ = new Set(ids); const st = get(); const removed = st.products.filter(p => set_.has(p.id)); if (removed.length) setTimeout(() => get().logAct('produk', `Hapus produk: ${removed.map(p => p.name).slice(0, 5).join(', ')}${removed.length > 5 ? ' …' : ''}`), 0); set({ products: st.products.filter(p => !set_.has(p.id)) }); return removed; },
   restoreProducts(list) { set(st => ({ products: [...st.products, ...list.filter(p => !st.products.some(x => x.id === p.id))] })); },
   bulkProducts(ids, fn) { const set_ = new Set(ids); set(st => ({ products: st.products.map(p => (set_.has(p.id) ? { ...p, ...fn(p) } : p)) })); },
   bulkStock(ids, mode, value) {
@@ -363,7 +411,7 @@ export const useStore = create((set, get) => ({
       const items = [...st.cart.items];
       const i = items.findIndex(x => x.pid === p.id && !x.custom);
       if (i >= 0) items[i] = { ...items[i], qty: Math.round((items[i].qty + qty) * 100) / 100 };
-      else items.push({ key: uid(), pid: p.id, name: p.name, price: p.price, cost: p.cost || 0, qty, disc: 0, emoji: p.emoji, unit: p.unit || 'pcs', wsMin: p.wsMin || 0, wsPrice: p.wsPrice || 0 });
+      else items.push({ key: uid(), pid: p.id, name: p.name, price: p.price, cost: p.cost || 0, qty, disc: 0, emoji: p.emoji, unit: p.unit || 'pcs', wsMin: p.wsMin || 0, wsPrice: p.wsPrice || 0, minQty: p.minQty || 0, days: p.days ?? null });
       return { cart: { ...st.cart, items } };
     });
   },
@@ -416,8 +464,11 @@ export const useStore = create((set, get) => ({
       payments: debt && paid ? [{ date, amount: paid, method }] : [],
       customer: st.cart.customer || '', customerId: st.cart.customerId || null, note: st.cart.note || '',
       cashier: s.cashier || '', phone: st.cart.phone || '', address: st.cart.address || '',
-      due: st.cart.due || null, work: st.cart.due ? 'process' : null
+      due: st.cart.due || null, work: st.cart.due ? 'process' : null,
+      voucher: c.voucher ? c.voucher.code : '', vDisc: c.vDisc, pointsUsed: c.pointsUsed, pDisc: c.pDisc, express: c.express,
+      pcs: Number(st.cart.pcs) || 0, parfum: st.cart.parfum || '', delivery: !!st.cart.delivery, photos: st.cart.photos || [], rack: ''
     };
+    sale.items = sale.items.map((it, i) => ({ ...it, note: c.lines[i].note || '', charge: c.lines[i].charge, minQty: c.lines[i].minApplied ? c.lines[i].minQty : 0 }));
     const sold = {}; sale.items.forEach(i => { if (i.pid) sold[i.pid] = (sold[i.pid] || 0) + i.qty; });
     let customers = st.customers;
     if (sale.customer && !sale.customerId) {
@@ -428,8 +479,18 @@ export const useStore = create((set, get) => ({
     if (sale.customerId && sale.phone) customers = customers.map(x => (x.id === sale.customerId && !x.phone ? { ...x, phone: sale.phone } : x));
     if (!sale.phone && sale.customerId) sale.phone = customers.find(x => x.id === sale.customerId)?.phone || '';
     if (!sale.address && sale.customerId) sale.address = customers.find(x => x.id === sale.customerId)?.address || '';
+    // poin member & saldo
+    if (sale.customerId) {
+      const earn = s.pointsOn ? Math.floor(sale.total / Math.max(1, Number(s.pointEvery) || 10000)) : 0;
+      sale.pointsEarned = earn;
+      const saldoPaid = sale.method === 'saldo' ? sale.total : 0;
+      customers = customers.map(x => (x.id === sale.customerId ? { ...x, points: Math.max(0, (x.points || 0) + earn - (sale.pointsUsed || 0)), balance: Math.max(0, (x.balance || 0) - saldoPaid) } : x));
+      const cx = customers.find(x => x.id === sale.customerId);
+      sale.pointsAfter = cx?.points || 0; if (saldoPaid) sale.balanceAfter = cx?.balance || 0;
+    }
+    const vouchers = sale.voucher ? st.vouchers.map(v => (v.code.toUpperCase() === sale.voucher.toUpperCase() ? { ...v, used: (v.used || 0) + 1 } : v)) : st.vouchers;
     set({
-      sales: [sale, ...st.sales], counter, cart: emptyCart(), customers, ...(queue ? { queue: { day, n: queue } } : {}),
+      sales: [sale, ...st.sales], counter, cart: emptyCart(), customers, vouchers, ...(queue ? { queue: { day, n: queue } } : {}),
       stockLog: logPush(st.stockLog, st.products.filter(p => sold[p.id] && p.stock != null).map(p => ({ pid: p.id, name: p.name, unit: p.unit, delta: -sold[p.id], type: 'sale', note: sale.no, after: Math.max(0, Math.round((p.stock - sold[p.id]) * 100) / 100), date }))),
       products: st.products.map(p => (sold[p.id] ? { ...p, sold: Math.round(((p.sold || 0) + sold[p.id]) * 100) / 100, stock: p.stock != null ? Math.max(0, Math.round((p.stock - sold[p.id]) * 100) / 100) : null } : p))
     });
@@ -443,7 +504,11 @@ export const useStore = create((set, get) => ({
   voidSale(id, reason = '') {
     const st = get(); const sale = st.sales.find(x => x.id === id); if (!sale || sale.status === 'void') return;
     const back = {}; sale.items.forEach(i => { if (i.pid) back[i.pid] = (back[i.pid] || 0) + i.qty; });
+    const refund = sale.method === 'saldo' ? sale.total : 0;
+    const customers = sale.customerId ? st.customers.map(x => (x.id === sale.customerId ? { ...x, points: Math.max(0, (x.points || 0) - (sale.pointsEarned || 0) + (sale.pointsUsed || 0)), balance: (x.balance || 0) + refund } : x)) : st.customers;
+    get().logAct('void', `Batal transaksi ${sale.no} ${'Rp' + sale.total.toLocaleString('id-ID')}${reason ? ' · ' + reason : ''}`);
     set({
+      customers,
       sales: st.sales.map(x => (x.id === id ? { ...x, status: 'void', voidAt: Date.now(), voidReason: reason } : x)),
       products: st.products.map(p => (back[p.id] ? { ...p, sold: Math.max(0, (p.sold || 0) - back[p.id]), stock: p.stock != null ? Math.round((p.stock + back[p.id]) * 100) / 100 : null } : p)),
       stockLog: logPush(st.stockLog, st.products.filter(p => back[p.id] && p.stock != null).map(p => ({ pid: p.id, name: p.name, unit: p.unit, delta: back[p.id], type: 'void', note: sale.no, after: Math.round((p.stock + back[p.id]) * 100) / 100, date: Date.now() })))
@@ -505,16 +570,69 @@ export const useStore = create((set, get) => ({
     const sum = shiftSummary(st, st.shift);
     const done = { ...st.shift, closeAt: Date.now(), countedCash: Number(countedCash) || 0, expected: sum.expected, diff: (Number(countedCash) || 0) - sum.expected, summary: sum, note };
     set({ shift: null, shifts: [done, ...st.shifts].slice(0, 200) });
+    get().logAct('kasir', `Tutup kasir${done.cashier ? ' (' + done.cashier + ')' : ''} · selisih Rp${done.diff.toLocaleString('id-ID')}`);
     return done;
   },
 
+  // ---------- fitur tambahan ----------
+  logAct(type, text) { set(st => ({ activity: [{ id: uid(), type, text, date: Date.now(), who: st.settings.cashier || '' }, ...(st.activity || [])].slice(0, 500) })); },
+  setQris(qris) { set({ qris }); storage.set('qris', qris); },
+  saveVoucher(v) {
+    const code = String(v.code || '').trim().toUpperCase(); if (!code) return;
+    set(st => { const ex = st.vouchers.some(x => x.id === v.id); return { vouchers: ex ? st.vouchers.map(x => (x.id === v.id ? { ...x, ...v, code } : x)) : [{ id: uid(), used: 0, active: true, created: Date.now(), ...v, code }, ...st.vouchers] }; });
+    get().logAct('voucher', `Voucher ${code} disimpan`);
+  },
+  deleteVoucher(id) { set(st => ({ vouchers: st.vouchers.filter(v => v.id !== id) })); },
+  topUp(customerId, amount, method = 'cash', note = '') {
+    const st = get(); const c = st.customers.find(x => x.id === customerId); if (!c || !amount) return;
+    const after = Math.max(0, (c.balance || 0) + amount);
+    set({ customers: st.customers.map(x => (x.id === customerId ? { ...x, balance: after } : x)), deposits: [{ id: uid(), customerId, name: c.name, amount, method, note, after, date: Date.now() }, ...st.deposits].slice(0, 2000) });
+    get().logAct('saldo', `${amount > 0 ? 'Isi' : 'Tarik'} saldo ${c.name} Rp${Math.abs(amount).toLocaleString('id-ID')}`);
+  },
+  adjustPoints(customerId, delta, note = '') {
+    set(st => ({ customers: st.customers.map(x => (x.id === customerId ? { ...x, points: Math.max(0, (x.points || 0) + delta) } : x)) }));
+    const c = get().customers.find(x => x.id === customerId); get().logAct('poin', `Poin ${c?.name} ${delta > 0 ? '+' : ''}${delta}${note ? ' · ' + note : ''}`);
+  },
+  savePayable(p) { set(st => { const ex = st.payables.some(x => x.id === p.id); return { payables: ex ? st.payables.map(x => (x.id === p.id ? { ...x, ...p } : x)) : [{ id: uid(), date: Date.now(), payments: [], ...p }, ...st.payables] }; }); },
+  deletePayable(id) { set(st => ({ payables: st.payables.filter(p => p.id !== id) })); },
+  payPayable(id, amount, asExpense = true) {
+    const st = get(); const p = st.payables.find(x => x.id === id); if (!p || !amount) return;
+    const payments = [...(p.payments || []), { date: Date.now(), amount }];
+    const paid = payments.reduce((a, x) => a + x.amount, 0);
+    set({ payables: st.payables.map(x => (x.id === id ? { ...x, payments, settledAt: paid >= x.amount ? Date.now() : undefined } : x)), finance: asExpense ? [{ id: uid(), type: 'out', amount, cat: 'bahan', note: `Bayar utang ${p.supplier}${p.note ? ' · ' + p.note : ''}`, date: Date.now() }, ...st.finance] : st.finance });
+    get().logAct('utang', `Bayar utang ke ${p.supplier} Rp${amount.toLocaleString('id-ID')}`);
+  },
+  saveBill(b) { set(st => { const ex = st.bills.some(x => x.id === b.id); return { bills: ex ? st.bills.map(x => (x.id === b.id ? { ...x, ...b } : x)) : [...st.bills, { id: uid(), paid: {}, ...b }] }; }); },
+  deleteBill(id) { set(st => ({ bills: st.bills.filter(b => b.id !== id) })); },
+  recordBill(id, amount) {
+    const st = get(); const b = st.bills.find(x => x.id === id); if (!b) return;
+    const d = new Date(); const key = `${d.getFullYear()}-${d.getMonth() + 1}`;
+    const fid = uid();
+    set({ bills: st.bills.map(x => (x.id === id ? { ...x, paid: { ...(x.paid || {}), [key]: fid } } : x)), finance: [{ id: fid, type: 'out', amount: amount ?? b.amount, cat: b.cat || 'lain', note: b.name, date: Date.now() }, ...st.finance] });
+  },
+  saveTodo(t) { set(st => { const ex = st.todos.some(x => x.id === t.id); return { todos: ex ? st.todos.map(x => (x.id === t.id ? { ...x, ...t } : x)) : [...st.todos, { id: uid(), done: 0, daily: false, created: Date.now(), ...t }] }; }); },
+  toggleTodo(id) { set(st => ({ todos: st.todos.map(t => (t.id === id ? { ...t, done: t.done ? 0 : Date.now() } : t)) })); },
+  deleteTodo(id) { set(st => ({ todos: st.todos.filter(t => t.id !== id) })); },
+  setRack(id, rack) { set(st => ({ sales: st.sales.map(x => (x.id === id ? { ...x, rack } : x)) })); },
+  importCustomers(rows) {
+    const st = get(); let customers = [...st.customers]; let added = 0, updated = 0;
+    for (const r of rows) {
+      const name = String(r.name || '').trim(); if (!name) continue;
+      const i = customers.findIndex(c => c.name.toLowerCase() === name.toLowerCase() || (r.phone && c.phone && c.phone.replace(/\D/g, '') === String(r.phone).replace(/\D/g, '')));
+      const data = { name, ...(r.phone ? { phone: r.phone } : {}), ...(r.address ? { address: r.address } : {}), ...(r.group ? { group: r.group } : {}), ...(r.birthday ? { birthday: r.birthday } : {}), ...(r.note ? { note: r.note } : {}) };
+      if (i >= 0) { customers[i] = { ...customers[i], ...data }; updated++; } else { customers.push({ id: uid(), created: Date.now(), phone: '', note: '', ...data }); added++; }
+    }
+    set({ customers }); get().logAct('pelanggan', `Impor pelanggan: ${added} baru, ${updated} diperbarui`);
+    return { added, updated };
+  },
+
   // ---------- data ----------
-  exportData() { const st = get(); return { app: 'StrukKu', v: SCHEMA, exported: Date.now(), settings: st.settings, categories: st.categories, products: st.products, sales: st.sales, finance: st.finance, customers: st.customers, held: st.held, counter: st.counter, stockLog: st.stockLog, shifts: st.shifts, shift: st.shift, queue: st.queue, logo: st.logo }; },
+  exportData() { const st = get(); return { app: 'StrukKu', v: SCHEMA, exported: Date.now(), settings: st.settings, categories: st.categories, products: st.products, sales: st.sales, finance: st.finance, customers: st.customers, held: st.held, counter: st.counter, stockLog: st.stockLog, shifts: st.shifts, shift: st.shift, queue: st.queue, logo: st.logo, qris: st.qris, ...Object.fromEntries(EXTRA_KEYS.map(k => [k, st[k]])) }; },
   importData(d) {
     if (!d || d.app !== 'StrukKu') throw new Error('File bukan cadangan StrukKu');
     const base = blank();
-    set({ ...base, ...d, settings: { ...base.settings, ...d.settings, lock: { ...base.settings.lock, ...(d.settings?.lock || {}) } }, cart: emptyCart(), logo: d.logo || null });
-    storage.set('logo', d.logo || null);
+    set({ ...base, ...d, settings: { ...base.settings, ...d.settings, lock: { ...base.settings.lock, ...(d.settings?.lock || {}) } }, cart: emptyCart(), logo: d.logo || null, qris: d.qris || null });
+    storage.set('logo', d.logo || null); storage.set('qris', d.qris || null);
   },
   resetAll(keepSettings = true) {
     const st = get();
@@ -529,8 +647,9 @@ export function startPersist() {
     if (!st.hydrated) return;
     clearTimeout(timer);
     timer = setTimeout(() => {
-      const { settings, categories, products, sales, finance, customers, held, counter, cart, stockLog, shifts, shift, queue, v } = useStore.getState();
-      storage.set('db', { v, settings, categories, products, sales, finance, customers, held, counter, cart, stockLog, shifts, shift, queue });
+      const st = useStore.getState();
+      const { settings, categories, products, sales, finance, customers, held, counter, cart, stockLog, shifts, shift, queue, v } = st;
+      storage.set('db', { v, settings, categories, products, sales, finance, customers, held, counter, cart, stockLog, shifts, shift, queue, ...Object.fromEntries(EXTRA_KEYS.map(k => [k, st[k]])) });
     }, 250);
   });
 }

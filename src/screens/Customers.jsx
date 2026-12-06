@@ -11,6 +11,8 @@ import { shareFile, toCsv } from '../lib/share.js';
 import { FileDown } from 'lucide-react';
 import { ArtPeople, ArtReceipt } from '../components/art.jsx';
 import { SaleRow, paidOf, PayDebtSheet } from './Sales.jsx';
+import { TopUpSheet } from './Extras.jsx';
+import { daysToBirthday, fmtBirthday } from '../lib/extras.js';
 
 const waNum = p => { let d = String(p || '').replace(/\D/g, ''); if (d.startsWith('0')) d = '62' + d.slice(1); return d; };
 export function openWa(phone, text) {
@@ -27,8 +29,16 @@ function stats(sales, c) {
 
 export function CustomerSheet({ customer, onClose }) {
   const [f, setF] = useState(null);
-  useEffect(() => { if (customer) setF({ name: '', phone: '', address: '', discPct: 0, note: '', ...customer }); }, [customer]);
-  const save = () => { if (!f.name.trim()) return; useStore.getState().saveCustomer({ ...f, name: f.name.trim(), discPct: Math.min(100, Number(String(f.discPct).replace(',', '.')) || 0) }); fx('success'); toast('Pelanggan disimpan'); onClose(); };
+  const groups = useStore(s => s.settings.custGroups || []);
+  const [ng, setNg] = useState('');
+  useEffect(() => { if (customer) { setF({ name: '', phone: '', address: '', discPct: 0, note: '', group: '', birthday: '', ...customer }); setNg(''); } }, [customer]);
+  const save = () => {
+    if (!f.name.trim()) return;
+    const group = (ng.trim() || f.group || '').trim();
+    if (group && !groups.includes(group)) useStore.getState().setSettings({ custGroups: [...groups, group] });
+    useStore.getState().saveCustomer({ ...f, group, name: f.name.trim(), discPct: Math.min(100, Number(String(f.discPct).replace(',', '.')) || 0) }); fx('success'); toast('Pelanggan disimpan'); onClose();
+  };
+  const bday = f?.birthday ? f.birthday.split('-') : [];
   return (
     <Sheet open={!!customer} onClose={onClose} title={customer?.id ? 'Ubah pelanggan' : 'Pelanggan baru'} footer={<button className="btn primary block lg" disabled={!f?.name?.trim()} onClick={save}>Simpan</button>}>
       {f && <>
@@ -36,7 +46,24 @@ export function CustomerSheet({ customer, onClose }) {
         <Field label="No. HP / WhatsApp"><input className="input" inputMode="tel" value={f.phone} onChange={e => setF({ ...f, phone: e.target.value })} placeholder="08xxxxxxxxxx" /></Field>
         <Field label="Alamat" hint="Tercetak di struk & label"><input className="input" value={f.address || ''} onChange={e => setF({ ...f, address: e.target.value })} placeholder="Jl. Mawar No. 3, RT 02" /></Field>
         <Field label="Diskon langganan (%)" hint="Otomatis dipakai saat pelanggan ini dipilih di kasir"><input className="input num" inputMode="decimal" value={f.discPct || ''} onChange={e => setF({ ...f, discPct: e.target.value.replace(/[^\d.,]/g, '') })} placeholder="0" /></Field>
-        <Field label="Catatan"><textarea className="input" value={f.note} onChange={e => setF({ ...f, note: e.target.value })} placeholder="Contoh: langganan katering kantor" /></Field>
+        <Field label="Grup pelanggan (opsional)">
+          <div className="row gap8" style={{ flexWrap: 'wrap' }}>
+            <button className={'chip' + (!f.group && !ng ? ' on' : '')} onClick={() => { setF({ ...f, group: '' }); setNg(''); }}>Tanpa grup</button>
+            {groups.map(g => <button key={g} className={'chip' + (f.group === g && !ng ? ' on' : '')} onClick={() => { setF({ ...f, group: g }); setNg(''); }}>{g}</button>)}
+          </div>
+          <input className="input mt8" value={ng} onChange={e => setNg(e.target.value)} placeholder="Atau ketik grup baru" />
+        </Field>
+        <Field label="Tanggal ulang tahun (opsional)" hint="Untuk pengingat & ucapan WhatsApp">
+          <div className="row gap8">
+            <select className="input" value={bday.length ? Number(bday[bday.length - 1]) : ''} onChange={e => { const d = e.target.value; const m = bday.length ? bday[bday.length - 2] : '01'; setF({ ...f, birthday: d ? `${m}-${String(d).padStart(2, '0')}` : '' }); }}>
+              <option value="">Tanggal</option>{Array.from({ length: 31 }, (_, i) => <option key={i} value={i + 1}>{i + 1}</option>)}
+            </select>
+            <select className="input" value={bday.length ? Number(bday[bday.length - 2]) : ''} onChange={e => { const m = e.target.value; const d = bday.length ? bday[bday.length - 1] : '01'; setF({ ...f, birthday: m ? `${String(m).padStart(2, '0')}-${d}` : '' }); }}>
+              <option value="">Bulan</option>{['Januari', 'Februari', 'Maret', 'April', 'Mei', 'Juni', 'Juli', 'Agustus', 'September', 'Oktober', 'November', 'Desember'].map((b, i) => <option key={b} value={i + 1}>{b}</option>)}
+            </select>
+          </div>
+        </Field>
+        <Field label="Catatan / kebiasaan" hint="Muncul di kasir saat pelanggan ini dipilih"><textarea className="input" value={f.note} onChange={e => setF({ ...f, note: e.target.value })} placeholder="Contoh: tidak suka pewangi, baju putih dipisah" /></Field>
       </>}
     </Sheet>
   );
@@ -50,7 +77,7 @@ function CustRow({ c, spent, debt, count, sel }) {
       onClick={() => { if (lp.wasLong()) return; if (sel.on) sel.toggle(c.id); else { fx('tap'); nav.push('customer', { id: c.id }); } }}>
       {sel.on && <CheckCircle on={picked} />}
       <div className="ic" style={{ background: 'var(--primary-soft)', color: 'var(--primary)', fontWeight: 800 }}>{c.name.slice(0, 1).toUpperCase()}</div>
-      <div className="grow" style={{ minWidth: 0 }}><div className="t ellipsis">{c.name}</div><div className="s">{count} transaksi · belanja {rp(spent)}{c.phone ? ` · ${c.phone}` : ''}</div></div>
+      <div className="grow" style={{ minWidth: 0 }}><div className="t ellipsis">{c.name}{c.group ? <span className="tag gray" style={{ marginLeft: 6 }}>{c.group}</span> : null}</div><div className="s">{count} transaksi · belanja {rp(spent)}{c.phone ? ` · ${c.phone}` : ''}{c.balance ? ` · saldo ${rp(c.balance)}` : ''}</div></div>
       {debt > 0 && <span className="tag amber">Kasbon {rp(debt)}</span>}
       {!sel.on && <ChevronRight size={20} className="chev" />}
     </button>
@@ -59,9 +86,10 @@ function CustRow({ c, spent, debt, count, sel }) {
 
 export function Customers() {
   const customers = useStore(s => s.customers); const sales = useStore(s => s.sales);
-  const [q, setQ] = useState(''); const [edit, setEdit] = useState(null);
+  const [q, setQ] = useState(''); const [edit, setEdit] = useState(null); const [grp, setGrp] = useState('all');
   const sel = useSelection();
-  const list = useMemo(() => customers.filter(c => !q.trim() || c.name.toLowerCase().includes(q.trim().toLowerCase()) || (c.phone || '').includes(q.trim())).map(c => ({ c, ...stats(sales, c) })).sort((a, b) => b.spent - a.spent), [customers, sales, q]);
+  const groups = [...new Set(customers.map(c => c.group).filter(Boolean))];
+  const list = useMemo(() => customers.filter(c => (grp === 'all' || (grp === '_none' ? !c.group : c.group === grp)) && (!q.trim() || c.name.toLowerCase().includes(q.trim().toLowerCase()) || (c.phone || '').includes(q.trim()))).map(c => ({ c, ...stats(sales, c) })).sort((a, b) => b.spent - a.spent), [customers, sales, q, grp]);
   const ids = sel.ids();
   const delSel = async () => {
     if (!(await confirmDialog({ title: `Hapus ${ids.length} pelanggan?`, message: 'Riwayat transaksi mereka tetap tersimpan.', ok: `Hapus ${ids.length}`, danger: true }))) return;
@@ -82,6 +110,11 @@ export function Customers() {
       <div className="scroll" style={{ paddingBottom: 'calc(var(--safe-bottom) + 110px)' }}><div className="pad">
         {customers.length === 0 ? <Empty art={ArtPeople} title="Belum ada pelanggan" text="Pelanggan tersimpan otomatis saat Anda mengisi nama pembeli di kasir. Bisa juga ditambah manual." action={<button className="btn primary" onClick={() => setEdit({})}><Plus size={20} /> Tambah Pelanggan</button>} /> : <>
           <div className="search" style={{ marginBottom: 12 }}><Search size={20} /><input className="input" value={q} onChange={e => setQ(e.target.value)} placeholder="Cari nama atau no. HP…" /></div>
+          {groups.length > 0 && <div className="row gap8" style={{ flexWrap: 'wrap', marginBottom: 12 }}>
+            <button className={'chip' + (grp === 'all' ? ' on' : '')} onClick={() => setGrp('all')}>Semua</button>
+            {groups.map(g => <button key={g} className={'chip' + (grp === g ? ' on' : '')} onClick={() => setGrp(g)}>{g}</button>)}
+            <button className={'chip' + (grp === '_none' ? ' on' : '')} onClick={() => setGrp('_none')}>Tanpa grup</button>
+          </div>}
           <div className="list">{list.map(x => <CustRow key={x.c.id} {...x} sel={sel} />)}</div>
         </>}
       </div></div>
@@ -96,8 +129,10 @@ export function Customers() {
 
 export function CustomerDetail({ id }) {
   const c = useStore(s => s.customers.find(x => x.id === id)); const sales = useStore(s => s.sales); const store = useStore(s => s.settings.storeName);
-  const [edit, setEdit] = useState(null);
+  const [edit, setEdit] = useState(null); const [top, setTop] = useState(null);
+  const s = useStore(st => st.settings);
   if (!c) return <Page title="Pelanggan"><Empty title="Pelanggan tidak ditemukan" /></Page>;
+  const bd = daysToBirthday(c.birthday);
   const st = stats(sales, c);
   const del = async () => { if (await confirmDialog({ title: `Hapus ${c.name}?`, message: 'Riwayat transaksi tetap tersimpan.', ok: 'Hapus', danger: true })) { useStore.getState().deleteCustomer(c.id); fx('remove'); nav.pop(); } };
   const remind = () => openWa(c.phone, `Halo ${c.name}, kami dari ${store}. Sekadar mengingatkan, kasbon Anda saat ini ${rp(st.debt)}. Terima kasih 🙏`);
@@ -112,7 +147,13 @@ export function CustomerDetail({ id }) {
         {c.address && <div className="small mt12">📍 {c.address}</div>}
         {c.discPct ? <div className="small bold prim mt8">Diskon langganan {c.discPct}%</div> : null}
         {c.note && <div className="small muted mt12">{c.note}</div>}
+        {(c.group || c.birthday) && <div className="row gap8 mt12" style={{ flexWrap: 'wrap' }}>{c.group && <span className="tag blue">{c.group}</span>}{c.birthday && <span className="tag" style={{ background: 'color-mix(in srgb, #D9488F 14%, var(--surface))', color: '#D9488F' }}>🎂 {fmtBirthday(c.birthday)}{bd === 0 ? ' · hari ini!' : bd <= 7 ? ` · ${bd} hari lagi` : ''}</span>}</div>}
       </div>
+      <div className="card mt12" style={{ display: 'grid', gridTemplateColumns: s.pointsOn ? '1fr 1fr' : '1fr', gap: 12 }}>
+        <button style={{ textAlign: 'left' }} onClick={() => setTop(c)}><div className="tiny bold muted">Saldo deposit</div><div className="bold num" style={{ fontSize: '1.15rem' }}>{rp(c.balance || 0)}</div><div className="tiny bold prim">+ Isi saldo</div></button>
+        {s.pointsOn && <div><div className="tiny bold muted">Poin member</div><div className="bold" style={{ fontSize: '1.15rem' }}>🎁 {c.points || 0}</div><div className="tiny muted">= {rp((c.points || 0) * s.pointValue)}</div></div>}
+      </div>
+      {bd === 0 && c.phone && <button className="btn block mt12" style={{ background: '#D9488F', color: '#fff' }} onClick={() => openWa(c.phone, `Selamat ulang tahun ${c.name}! 🎂🎉 Semoga sehat & bahagia selalu. Salam hangat dari ${store} 🙏`)}>🎂 Kirim ucapan ulang tahun</button>}
       <button className="btn primary block mt12" onClick={() => { const st = useStore.getState(); if (st.cart.items.length && st.cart.customerId !== c.id) st.holdCart(); pickCustomer(c); nav.root(); nav.tab('cashier'); }}><ShoppingBag size={20} /> Transaksi baru untuk {c.name}</button>
       <div className="row gap8 mt12">
         <button className="btn soft grow" onClick={() => setEdit(c)}>Ubah data</button>
@@ -122,6 +163,7 @@ export function CustomerDetail({ id }) {
       <div className="section-title">Riwayat belanja</div>
       {st.mine.length ? <div className="list">{st.mine.map(s => <SaleRow key={s.id} sale={s} time={`${fmtDate(s.date)} ${fmtTime(s.date)}`} />)}</div> : <div className="card muted" style={{ textAlign: 'center' }}>Belum ada transaksi</div>}
       <CustomerSheet customer={edit} onClose={() => setEdit(null)} />
+      <TopUpSheet customer={top} onClose={() => setTop(null)} />
     </Page>
   );
 }

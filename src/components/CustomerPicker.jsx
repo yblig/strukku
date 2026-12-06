@@ -79,7 +79,7 @@ export function CustomerPicker({ open, onClose, onPick = pickCustomer }) {
               <button key={c.id} className="li" onClick={() => pick(c)} style={c.id === currentId ? { background: 'var(--primary-soft)' } : null}>
                 <div className="ic" style={{ background: 'var(--primary-soft)', color: 'var(--primary)', fontWeight: 800, fontSize: '1.1rem' }}>{c.name.slice(0, 1).toUpperCase()}</div>
                 <div className="grow" style={{ minWidth: 0 }}>
-                  <div className="t ellipsis">{c.name}{c.discPct ? <span className="tag blue" style={{ marginLeft: 6 }}><Percent size={11} />{c.discPct}</span> : null}</div>
+                  <div className="t ellipsis">{c.name}{c.group ? <span className="tag gray" style={{ marginLeft: 6 }}>{c.group}</span> : null}{c.discPct ? <span className="tag blue" style={{ marginLeft: 6 }}><Percent size={11} />{c.discPct}</span> : null}</div>
                   <div className="s ellipsis">{[c.phone, c.address].filter(Boolean).join(' · ') || 'Tanpa no. HP'}</div>
                   <div className="tiny muted">{st.count ? `${st.count}× belanja · terakhir ${relDay(st.last).toLowerCase()}` : 'Belum pernah belanja'}</div>
                 </div>
@@ -94,7 +94,7 @@ export function CustomerPicker({ open, onClose, onPick = pickCustomer }) {
 }
 
 // The customer row shown inside the order (cart)
-export function CustomerField({ required }) {
+export function CustomerField({ required = false }) {
   const cart = useStore(s => s.cart);
   const c = useStore(s => s.customers.find(x => x.id === s.cart.customerId));
   const stats = useCustomerStats();
@@ -111,6 +111,12 @@ export function CustomerField({ required }) {
               <div className="bold ellipsis">{cart.customer}</div>
               <div className="tiny muted ellipsis">{[cart.phone, cart.address].filter(Boolean).join(' · ') || (cart.customerId ? 'Pelanggan tersimpan' : 'Belum tersimpan — akan disimpan otomatis')}</div>
               {debt > 0 && <div className="tiny bold" style={{ color: '#C27C00' }}>⚠ Masih ada kasbon {rp(debt)}</div>}
+              {c && (c.group || c.points || c.balance) ? <div className="row gap8 mt8" style={{ flexWrap: 'wrap' }}>
+                {c.group && <span className="tag blue">{c.group}</span>}
+                {c.points > 0 && <span className="tag amber">🎁 {c.points} poin</span>}
+                {c.balance > 0 && <span className="tag green">Saldo {rp(c.balance)}</span>}
+              </div> : null}
+              {c?.note && <div className="tiny bold mt8" style={{ background: 'var(--accent-soft)', color: 'var(--text)', borderRadius: 8, padding: '4px 8px' }}>📌 {c.note}</div>}
             </div>
             <button className="btn sm soft" onClick={() => { fx('tap'); setOpen(true); }}>Ganti</button>
             <button className="icon-btn" style={{ width: 38, height: 38 }} onClick={() => { fx('remove'); pickCustomer(null); }} aria-label="Hapus"><X size={18} /></button>

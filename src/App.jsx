@@ -24,11 +24,15 @@ import Onboarding from './screens/Onboarding.jsx';
 import Orders from './screens/Orders.jsx';
 import WebPrintHost from './components/WebPrint.jsx';
 import Shift from './screens/Shift.jsx';
+import { ExtrasHub, Vouchers, Loyalty, LaundryOpts, PayInfo, WaTemplates, Budgets, Bills, Payables, SalesCalendar, Birthdays, Broadcast, ImportCustomers, Todos, Activity, GlobalSearch, DailyRecap, StaleOrders } from './screens/Extras.jsx';
 
 const PAGES = {
   payment: Payment, done: SaleDone, sale: SaleDetail, products: Products, categories: Categories, opname: Opname, stockLog: StockLog,
   orders: Orders, shift: Shift, customers: Customers, customer: CustomerDetail, debts: Debts, reports: Reports, receiptSettings: ReceiptSettings,
-  printer: Printer, security: Security, appearance: Appearance, backup: Backup, about: About, cashierSettings: CashierSettings
+  printer: Printer, security: Security, appearance: Appearance, backup: Backup, about: About, cashierSettings: CashierSettings,
+  extras: ExtrasHub, vouchers: Vouchers, loyalty: Loyalty, laundryOpts: LaundryOpts, payInfo: PayInfo, waTemplates: WaTemplates,
+  budgets: Budgets, bills: Bills, payables: Payables, calendar: SalesCalendar, birthdays: Birthdays, broadcast: Broadcast,
+  importCustomers: ImportCustomers, todos: Todos, activity: Activity, search: GlobalSearch, recap: DailyRecap, stale: StaleOrders
 };
 const TABS = { home: Home, history: History, cashier: Cashier, finance: Finance, menu: Menu };
 

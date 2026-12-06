@@ -11,6 +11,8 @@ import { DateRangeChips, rangeOf, defaultRange } from './Sales.jsx';
 import { CheckSquare, Copy, RotateCcw } from 'lucide-react';
 import { Donut } from '../components/charts.jsx';
 import { ArtWallet } from '../components/art.jsx';
+import { budgetWarning } from './Extras.jsx';
+import { PiggyBank, CalendarClock, Truck } from 'lucide-react';
 
 const PALETTE = ['#DC4B3E', '#F2A93B', '#2F6FDB', '#8E5BD8', '#1FA3B5', '#D9488F', '#6B8E23', '#B5651D', '#5B6770', '#0E7C66'];
 
@@ -40,6 +42,7 @@ export function FinanceSheet({ entry, onClose, recent = [] }) {
           <div className="row gap8" style={{ flexWrap: 'wrap' }}>{recent.filter(r => r.type === f.type).slice(0, 4).map(r => <button key={r.id} className="chip" style={{ height: 'auto', minHeight: 40, padding: '6px 12px' }} onClick={() => { fx('tap'); setF({ ...f, amount: r.amount, cat: r.cat, note: r.note || '' }); }}>{catOf(r.type, r.cat).emoji} {r.note || catOf(r.type, r.cat).name} · {rp(r.amount)}</button>)}</div>
         </Field>}
         <div className="mt16"><Field label="Jumlah uang"><MoneyInput value={f.amount} onChange={v => setF({ ...f, amount: v })} big /></Field></div>
+        {f.type === 'out' && (() => { const w = budgetWarning(useStore.getState(), f.cat, isEdit ? 0 : f.amount); return w ? <div className="small bold" style={{ color: 'var(--expense)', marginTop: -6, marginBottom: 12 }}>⚠ {w}</div> : null; })()}
         <Field label="Kategori">
           <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(96px, 1fr))', gap: 8 }}>
             {cats.map(c => {
@@ -113,6 +116,11 @@ export default function Finance() {
           </div>
         </div>
 
+        <div className="row gap8 mt12">
+          <button className="btn soft sm grow" onClick={() => nav.push('budgets')}><PiggyBank size={17} /> Anggaran</button>
+          <button className="btn soft sm grow" onClick={() => nav.push('bills')}><CalendarClock size={17} /> Tagihan</button>
+          <button className="btn soft sm grow" onClick={() => nav.push('payables')}><Truck size={17} /> Utang</button>
+        </div>
         <div className="mt16"><Seg value={view} onChange={setView} options={[{ value: 'out', label: 'Pengeluaran' }, { value: 'in', label: 'Pemasukan' }, { value: 'all', label: 'Semua' }]} /></div>
 
         {view !== 'all' && cats.length > 0 && (

@@ -77,3 +77,52 @@ SFX: tap, add (pop), remove, cash (bayar), success, print, error, toggle, whoosh
 
 ## Save data
 storage key `db` (versi skema 1): settings, products, categories, sales, finance, customers, held, counters.
+
+## v1.4 — 40 fitur tambahan (Menu → Fitur Lainnya)
+Nama pelanggan sekarang opsional di semua alur (termasuk bayar nanti / kasbon).
+
+Kasir & pembayaran
+47. Kalkulator di kasir, hasil langsung jadi item
+48. Scan barcode / QR produk pakai kamera
+49. Pintasan keyboard (F2 cari, F4 kalkulator, F7 scan, F8 manual, F9 bayar, F10 tahan)
+50. Catatan per item (dicetak di nota)
+51. Kode voucher promo (persen / rupiah, minimal belanja, tanggal, kuota)
+52. Poin member otomatis tiap belanja
+53. Tukar poin jadi potongan
+54. Saldo deposit pelanggan (isi / kembalikan)
+55. Bayar pakai saldo
+56. Gambar QRIS toko tampil saat bayar QRIS
+57. Info rekening di halaman bayar & nota
+58. Cap LUNAS / BELUM LUNAS di nota
+Laundry & pesanan
+59. Layanan kilat (+% & selesai hari ini)
+60. Jumlah potong pakaian di nota
+61. Pilihan pewangi
+62. Minimal order per layanan (misal min 3 kg)
+63. Lama pengerjaan per layanan → estimasi selesai otomatis
+64. Foto kondisi barang (IndexedDB, maks 3)
+65. Nomor rak penyimpanan
+66. Antar ke rumah
+67. Pengingat cucian lama belum diambil + WA
+68. Template pesan WhatsApp bisa diubah
+Pelanggan
+69. Grup pelanggan + filter
+70. Ulang tahun + ucapan WA
+71. Catatan / kebiasaan pelanggan muncul di kasir
+72. Broadcast promo WA per grup
+73. Impor pelanggan dari CSV
+Keuangan & laporan
+74. Anggaran pengeluaran per kategori + peringatan
+75. Tagihan rutin bulanan
+76. Utang ke supplier
+77. Hitung uang laci per lembar / koin
+78. Bandingkan dengan periode sebelumnya
+79. Pelanggan terbaik
+80. Kalender penjualan
+81. Rekap harian ke WhatsApp pemilik
+Produk & aplikasi
+82. Cetak label harga + QR
+83. Pencarian global
+84. Tugas harian
+85. Riwayat aktivitas
+86. Pusat pengingat di Beranda

@@ -1,3 +1,7 @@
+import { RackSheet, PhotoStrip } from './Extras.jsx';
+import { waNota } from '../lib/extras.js';
+import { openWa } from './Customers.jsx';
+import { Archive } from 'lucide-react';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { motion } from 'framer-motion';
 import { Banknote, QrCode, Landmark, Smartphone, HandCoins, Printer, Share2, ShoppingBag, Search, Ban, CheckCircle2, X, Loader2, ChevronRight } from 'lucide-react';
@@ -141,6 +145,7 @@ export function SaleDone({ saleId, print }) {
       <div className="sheet-foot col gap8">
         <div className="row gap8">
           <button className="btn outline" onClick={() => shareSale(sale)}><Share2 size={20} /> Kirim</button>
+          {(sale.phone) && <button className="btn" style={{ background: '#25D366', color: '#fff' }} onClick={() => openWa(sale.phone, waNota(sale, s))} aria-label="WhatsApp"><MessageSquareText size={20} /></button>}
           <PrintBtn sale={sale} className="btn soft grow" label="Cetak struk" />
         </div>
         <button className="btn primary lg block" onClick={finish}><ShoppingBag size={21} /> Transaksi Baru</button>
@@ -154,7 +159,7 @@ export function SaleDetail({ id }) {
   const sale = useStore(s => s.sales.find(x => x.id === id));
   const s = useStore(st => st.settings); const logo = useStore(st => st.logo);
   const [payOpen, setPayOpen] = useState(false);
-  const [labelOpen, setLabelOpen] = useState(false);
+  const [labelOpen, setLabelOpen] = useState(false); const [rackOpen, setRackOpen] = useState(false);
   const actions = useWorkActions();
   if (!sale) return <Page title="Transaksi"><Empty title="Transaksi tidak ditemukan" /></Page>;
   const blocks = buildSaleReceipt(sale, s, { hasLogo: !!logo });
@@ -201,6 +206,9 @@ export function SaleDetail({ id }) {
         {(sale.due || sale.work || useStore.getState().settings.trackOrders) && <button className="btn sm outline grow" onClick={() => setLabelOpen(true)}><TagIcon size={17} /> Cetak label</button>}
       </div>
       <LabelSheet sale={labelOpen ? sale : null} onClose={() => setLabelOpen(false)} />
+      {sale.work && sale.status !== 'void' && <button className="btn sm ghost block mt8" onClick={() => setRackOpen(true)}><Archive size={17} /> {sale.rack ? `Rak ${sale.rack} · ubah` : 'Simpan nomor rak'}</button>}
+      {sale.photos?.length > 0 && <><div className="section-title">Foto kondisi barang</div><PhotoStrip ids={sale.photos} readOnly onChange={() => {}} /></>}
+      <RackSheet sale={rackOpen ? sale : null} onClose={() => setRackOpen(false)} />
       <div className="section-title">Struk</div>
       <ReceiptPaper blocks={blocks} />
       {sale.status !== 'void' && <button className="btn ghost block mt24" style={{ color: 'var(--expense)' }} onClick={doVoid}><Ban size={20} /> Batalkan transaksi</button>}

@@ -1,3 +1,4 @@
+import { Sparkles, Search } from 'lucide-react';
 import { DoorOpen, ClipboardList, Briefcase, Receipt, Printer, Package, Tags, Users, HandCoins, BarChart3, ShieldCheck, Palette, DatabaseBackup, Info, ChevronRight, Calculator, Store } from 'lucide-react';
 import { useStore, bizOf } from '../store.js';
 import { useUI, nav } from '../ui.js';
@@ -38,6 +39,11 @@ export default function Menu() {
           </div>
           <ChevronRight size={20} className="chev" />
         </button>
+
+        <div className="list mt12">
+          <Item icon={Sparkles} color="#D9488F" bg="color-mix(in srgb, #D9488F 14%, var(--surface))" title="Fitur Lainnya" sub="Voucher, poin, saldo, anggaran, tagihan, ulang tahun, dll" onClick={() => nav.push('extras')} />
+          <Item icon={Search} color="var(--info)" bg="var(--info-soft)" title="Cari apa saja" sub="Produk, pelanggan, transaksi" onClick={() => nav.push('search')} />
+        </div>
 
         <div className="section-title">Toko & Struk</div>
         <div className="list">

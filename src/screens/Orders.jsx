@@ -10,24 +10,26 @@ import { ArtReceipt } from '../components/art.jsx';
 import { paidOf, PayDebtSheet } from './Sales.jsx';
 import { openWa } from './Customers.jsx';
 import { dueLabel } from './Cashier.jsx';
+import { RackSheet, useStaleOrders } from './Extras.jsx';
+import { waReady } from '../lib/extras.js';
+import { Home as HomeIcon, Archive, Camera, Zap } from 'lucide-react';
 
 export const workOf = id => WORK.find(w => w.id === id) || WORK[0];
 
 export function readyMessage(sale, s) {
-  const what = s.bizType === 'laundry' ? 'cucian' : 'pesanan';
-  const left = sale.total - (sale.status === 'debt' ? paidOf(sale) : sale.total);
-  return `Halo ${sale.customer || 'Kak'}, ${what} Anda di ${s.storeName} (${sale.no}) sudah selesai dan siap diambil. ` +
-    (sale.status === 'debt' ? `Sisa pembayaran ${rp(left)}.` : `Total ${rp(sale.total)} sudah lunas.`) + ' Terima kasih 🙏';
+  // pakai template WA yang bisa diubah di Fitur Lainnya → Template pesan WhatsApp
+  return waReady(sale, s);
 }
 
 export function useWorkActions() {
   const s = useStore(st => st.settings); const customers = useStore(st => st.customers);
-  const [pay, setPay] = useState(null);
+  const [pay, setPay] = useState(null); const [rack, setRack] = useState(null);
   const phoneOf = sale => sale.phone || customers.find(c => c.id === sale.customerId)?.phone || '';
-  const markReady = async sale => {
-    useStore.getState().setWork(sale.id, 'ready'); fx('success');
+  const markReady = sale => { useStore.getState().setWork(sale.id, 'ready'); fx('success'); setRack(sale); };
+  const afterRack = async sale => {
+    sale = useStore.getState().sales.find(x => x.id === sale.id) || sale;
     const ph = phoneOf(sale);
-    if (ph && await confirmDialog({ title: 'Kabari pelanggan?', message: `Kirim pesan WhatsApp ke ${sale.customer} bahwa ${s.bizType === 'laundry' ? 'cucian' : 'pesanan'} sudah siap diambil.`, ok: 'Kirim WhatsApp', cancel: 'Nanti saja', icon: MessageCircle })) openWa(ph, readyMessage(sale, s));
+    if (ph && await confirmDialog({ title: 'Kabari pelanggan?', message: `Kirim pesan WhatsApp ke ${sale.customer || 'pelanggan'} bahwa ${s.bizType === 'laundry' ? 'cucian' : 'pesanan'} sudah siap diambil.`, ok: 'Kirim WhatsApp', cancel: 'Nanti saja', icon: MessageCircle })) openWa(ph, readyMessage(sale, s));
     else toast(`${sale.customer || sale.no} siap diambil`);
   };
   const markDone = async sale => {
@@ -38,11 +40,14 @@ export function useWorkActions() {
     useStore.getState().setWork(sale.id, 'done'); fx('cash'); toast('Pesanan sudah diambil ✅');
   };
   const notify = sale => { const ph = phoneOf(sale); if (!ph) { toast('Nomor HP pelanggan belum diisi', { type: 'error' }); return; } openWa(ph, readyMessage(sale, s)); };
-  const paySheet = <PayDebtSheet sale={pay} onClose={() => {
-    const x = pay && useStore.getState().sales.find(y => y.id === pay.id);
-    if (x && x.status === 'paid') { useStore.getState().setWork(x.id, 'done'); toast('Lunas & sudah diambil ✅'); }
-    setPay(null);
-  }} />;
+  const paySheet = <>
+    <PayDebtSheet sale={pay} onClose={() => {
+      const x = pay && useStore.getState().sales.find(y => y.id === pay.id);
+      if (x && x.status === 'paid') { useStore.getState().setWork(x.id, 'done'); toast('Lunas & sudah diambil ✅'); }
+      setPay(null);
+    }} />
+    <RackSheet sale={rack} onClose={() => setRack(null)} onSaved={() => { const x = rack; setTimeout(() => afterRack(x), 50); }} />
+  </>;
   return { markReady, markDone, notify, phoneOf, paySheet };
 }
 
@@ -64,6 +69,14 @@ function OrderCard({ sale, actions }) {
         </div>
       </button>
       <div className="small mt8" style={{ lineHeight: 1.4 }}>{sale.items.map(i => `${fmtQty(i.qty, i.unit)} ${i.name}`).join(' · ')}</div>
+      {(sale.rack || sale.delivery || sale.express || sale.pcs || sale.parfum || sale.photos?.length) ? <div className="row gap8 mt8" style={{ flexWrap: 'wrap' }}>
+        {sale.rack && <span className="tag blue">Rak {sale.rack}</span>}
+        {sale.express ? <span className="tag red"><Zap size={12} /> Kilat</span> : null}
+        {sale.delivery && <span className="tag amber"><HomeIcon size={12} /> Antar</span>}
+        {sale.pcs ? <span className="tag gray">{sale.pcs} potong</span> : null}
+        {sale.parfum && <span className="tag gray">🌸 {sale.parfum}</span>}
+        {sale.photos?.length ? <span className="tag gray"><Camera size={12} /> {sale.photos.length}</span> : null}
+      </div> : null}
       {sale.note && <div className="tiny muted mt8">📝 {sale.note}</div>}
       {sale.work !== 'done' && sale.due ? (
         <div className="row small bold mt8" style={{ gap: 6, color: late ? 'var(--expense)' : today ? '#C27C00' : 'var(--info)' }}><CalendarClock size={16} />{late ? 'Terlambat · ' : ''}Selesai {dueLabel(sale.due)}</div>
@@ -89,12 +102,16 @@ export default function Orders() {
   const counts = { process: all.filter(x => x.work === 'process').length, ready: all.filter(x => x.work === 'ready').length };
   const list = useMemo(() => {
     const t = q.trim().toLowerCase();
-    const l = all.filter(x => x.work === tab && (!t || (x.customer || '').toLowerCase().includes(t) || x.no.toLowerCase().includes(t)));
+    const l = all.filter(x => x.work === tab && (!t || (x.customer || '').toLowerCase().includes(t) || x.no.toLowerCase().includes(t) || (x.rack || '').toLowerCase() === t));
     return tab === 'done' ? l.sort((a, b) => (b.doneAt || b.date) - (a.doneAt || a.date)).slice(0, 100) : l.sort((a, b) => (a.due || a.date) - (b.due || b.date));
   }, [all, tab, q]);
   const laundry = s.bizType === 'laundry';
+  const stale = useStaleOrders();
   return (
     <Page title={laundry ? 'Cucian' : 'Pesanan Berjalan'} sub={`${counts.process} diproses · ${counts.ready} siap diambil`}>
+      {stale.length > 0 && <button className="card row" style={{ width: '100%', textAlign: 'left', background: 'var(--expense-soft)', boxShadow: 'none', marginBottom: 12, gap: 12 }} onClick={() => nav.push('stale')}>
+        <Archive size={24} color="var(--expense)" /><div className="grow"><div className="bold">{stale.length} {laundry ? 'cucian' : 'pesanan'} menumpuk</div><div className="tiny muted">Siap lebih dari {s.staleDays} hari, ingatkan pelanggan</div></div>
+      </button>}
       <Seg value={tab} onChange={setTab} options={[{ value: 'process', label: `Diproses${counts.process ? ` (${counts.process})` : ''}` }, { value: 'ready', label: `Siap${counts.ready ? ` (${counts.ready})` : ''}` }, { value: 'done', label: 'Diambil' }]} />
       <div className="search mt12"><Search size={20} /><input className="input" value={q} onChange={e => setQ(e.target.value)} placeholder="Cari nama pelanggan atau no. nota…" /></div>
       <div className="col gap12 mt12" style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(320px, 1fr))' }}>

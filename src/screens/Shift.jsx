@@ -9,6 +9,8 @@ import { buildShiftReceipt } from '../lib/receipt.js';
 import { printBlocks } from '../lib/printer.js';
 import { Page, Field, MoneyInput, Sheet, ReceiptPaper, Empty } from '../components/ui.jsx';
 import { ArtWallet } from '../components/art.jsx';
+import { DenomSheet } from './Extras.jsx';
+import { Coins } from 'lucide-react';
 
 async function printShift(sh) {
   try { if (await printBlocks(buildShiftReceipt(sh, useStore.getState().settings), { name: 'tutup-kasir' }) === 'web') return; fx('print'); toast('Laporan kasir dicetak'); }
@@ -23,7 +25,7 @@ export default function Shift() {
   const [who, setWho] = useState(s.cashier || '');
   const [counted, setCounted] = useState(0);
   const [note, setNote] = useState('');
-  const [view, setView] = useState(null);
+  const [view, setView] = useState(null); const [denom, setDenom] = useState(false);
   const sh = st.shift;
   const sum = useMemo(() => (sh ? shiftSummary(st, sh) : null), [sh, st.sales, st.finance]);
   const names = [...new Set([s.cashier, ...(s.cashiers || [])].filter(Boolean))];
@@ -67,6 +69,7 @@ export default function Shift() {
             <Line l="+ Penjualan tunai" v={rp(sum.cashSales)} color="var(--income)" />
             {sum.cashDebtPaid > 0 && <Line l="+ Bayar kasbon tunai" v={rp(sum.cashDebtPaid)} color="var(--income)" />}
             {sum.otherIn > 0 && <Line l="+ Pemasukan lain" v={rp(sum.otherIn)} color="var(--income)" />}
+            {sum.depositIn > 0 && <Line l="+ Isi saldo pelanggan" v={rp(sum.depositIn)} color="var(--income)" />}
             {sum.out > 0 && <Line l="− Pengeluaran" v={rp(sum.out)} color="var(--expense)" />}
             <div className="dash" />
             <Line l="Seharusnya di laci" v={rp(sum.expected)} bold />
@@ -77,6 +80,8 @@ export default function Shift() {
           <div className="section-title">Tutup kasir</div>
           <div className="card">
             <Field label="Uang yang dihitung di laci sekarang"><MoneyInput value={counted} onChange={setCounted} big /></Field>
+            <button className="btn soft sm block" style={{ marginTop: -4, marginBottom: 12 }} onClick={() => setDenom(true)}><Coins size={18} /> Hitung per lembar / koin</button>
+            <DenomSheet open={denom} onClose={() => setDenom(false)} onDone={setCounted} />
             {counted > 0 && (() => { const d = counted - sum.expected; return (
               <div className="row small bold" style={{ gap: 8, marginBottom: 12, color: d === 0 ? 'var(--income)' : d > 0 ? 'var(--info)' : 'var(--expense)' }}>
                 {d === 0 ? <CheckCircle2 size={18} /> : <AlertTriangle size={18} />}{d === 0 ? 'Pas, tidak ada selisih' : d > 0 ? `Lebih ${rp(d)}` : `Kurang ${rp(-d)}`}

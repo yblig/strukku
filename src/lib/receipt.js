@@ -96,10 +96,35 @@ function payLines(b, sale, s) {
 }
 function extraLines(b, sale) {
   if (sale.discount) b.row('Diskon' + (sale.discLabel ? ` ${sale.discLabel}` : ''), '-' + rp(sale.discount, false));
+  if (sale.vDisc) b.row(`Voucher ${sale.voucher}`, '-' + rp(sale.vDisc, false));
+  if (sale.pDisc) b.row(`Tukar ${sale.pointsUsed} poin`, '-' + rp(sale.pDisc, false));
+  if (sale.express) b.row('Layanan kilat', rp(sale.express, false));
   if (sale.service) b.row(`Layanan ${sale.servicePct}%`, rp(sale.service, false));
   if (sale.tax) b.row(`Pajak ${sale.taxPct}%`, rp(sale.tax, false));
   if (sale.extra) b.row(sale.extraLabel || 'Biaya tambahan', rp(sale.extra, false));
   if (sale.roundAdj) b.row('Pembulatan', (sale.roundAdj > 0 ? '' : '-') + rp(Math.abs(sale.roundAdj), false));
+}
+// info pesanan: jumlah potong, pewangi, antar, rak
+function orderInfo(sale) {
+  const out = [];
+  if (sale.pcs) out.push(['Jml potong', `${sale.pcs} pcs`]);
+  if (sale.parfum) out.push(['Pewangi', sale.parfum]);
+  if (sale.express) out.push(['Layanan', 'KILAT']);
+  if (sale.delivery) out.push(['Pengambilan', 'DIANTAR']);
+  if (sale.rack) out.push(['Rak', sale.rack]);
+  return out;
+}
+function stampLines(b, sale, s) {
+  if (s.stampOn === false || sale.status === 'void') return;
+  b.blank();
+  b.text(sale.status === 'debt' ? 'BELUM LUNAS' : 'LUNAS', { align: 'c', big: true, bold: true });
+}
+function memberLines(b, sale, s) {
+  if (sale.pointsEarned || sale.pointsUsed) b.text(`Poin +${sale.pointsEarned || 0}${sale.pointsUsed ? ` -${sale.pointsUsed}` : ''} | Total poin ${sale.pointsAfter ?? 0}`, { align: 'c' });
+  if (sale.method === 'saldo' && sale.balanceAfter != null) b.text(`Sisa saldo ${rp(sale.balanceAfter)}`, { align: 'c' });
+  if (s.bankOnReceipt !== false && s.bankInfo && (sale.status === 'debt' || sale.method === 'transfer')) {
+    b.hr(); b.text('Transfer ke:', { bold: true }); s.bankInfo.split('\n').filter(x => x.trim()).forEach(l => b.text(l));
+  }
 }
 function tailLines(b, sale, s) {
   if (s.showSaved !== false && sale.saved > 0) { b.blank(); b.text(`Anda hemat ${rp(sale.saved)}`, { align: 'c', bold: true }); }
@@ -129,17 +154,21 @@ function buildListReceipt(sale, s, { hasLogo = false, copy = '' } = {}) {
   if (s.showCustomer && sale.phone) b.row('No. HP', sale.phone);
   if (s.showCustomer && sale.address) b.text('Alamat: ' + sale.address);
   if (sale.due) b.row('Selesai', dueFmt(sale.due), { bold: true });
+  orderInfo(sale).forEach(([k, v]) => b.row(k, v));
   b.hr();
   for (const it of sale.items) {
     b.text(it.name, { bold: false });
-    b.row(`  ${fmtQty(it.qty, it.unit)} x ${rp(it.price, false)}${it.grosir ? ' (grosir)' : ''}`, rp(Math.round(it.price * it.qty), false));
+    b.row(`  ${fmtQty(it.qty, it.unit)}${it.minQty ? ` (min ${fmtQty(it.minQty)})` : ''} x ${rp(it.price, false)}${it.grosir ? ' (grosir)' : ''}`, rp(Math.round(it.price * (it.charge ?? it.qty)), false));
     if (it.disc) b.row('  Diskon', '-' + rp(it.disc, false));
+    if (it.note) b.text('  * ' + it.note);
   }
   b.hr();
   b.row(`Subtotal (${sale.qty} item)`, rp(sale.subtotal, false));
   extraLines(b, sale);
   b.row('TOTAL', rp(sale.total), { bold: true, tall: true });
   payLines(b, sale, s);
+  stampLines(b, sale, s);
+  memberLines(b, sale, s);
   tailLines(b, sale, s);
   if (sale.due && s.bizType === 'laundry') { b.hr(); b.text('Bawa nota ini saat mengambil cucian.', { align: 'c' }); }
   b.hr('=');
@@ -164,6 +193,7 @@ function buildTableReceipt(sale, s, { hasLogo = false, copy = '' } = {}) {
   if (s.showCashier && (sale.cashier || s.cashier)) kv.push(['Kasir', sale.cashier || s.cashier]);
   if (s.showCustomer && sale.address) kv.push(['Alamat', sale.address]);
   if (sale.due) kv.push(['Selesai', dueFmt(sale.due), true]);
+  orderInfo(sale).forEach(([k, v]) => kv.push([k, v, k === 'Layanan' || k === 'Pengambilan']));
   const kw = Math.max(...kv.map(([k]) => k.length));
   kv.forEach(([k, v, bold]) => {
     const lines = wrap(v || '', w - kw - 3);
@@ -173,10 +203,11 @@ function buildTableReceipt(sale, s, { hasLogo = false, copy = '' } = {}) {
   // ukuran kolom dihitung dari isi supaya angka tidak terpotong
   const rows = sale.items.map((it, i) => ({
     no: String(i + 1),
-    name: clean(it.name) + (it.unit && it.unit !== 'pcs' ? ` (${it.unit})` : '') + (it.grosir ? ' *grosir' : ''),
+    name: clean(it.name) + (it.unit && it.unit !== 'pcs' ? ` (${it.unit})` : '') + (it.grosir ? ' *grosir' : '') + (it.minQty ? ` *min ${fmtQty(it.minQty)}` : ''),
+    note: it.note ? clean(it.note) : '',
     qty: fmtQty(it.qty, null),
     price: rp(it.price, false),
-    total: rp(Math.round(it.price * it.qty), false),
+    total: rp(Math.round(it.price * (it.charge ?? it.qty)), false),
     disc: it.disc,
     discStr: it.disc ? '-' + rp(it.disc, false) : ''
   }));
@@ -192,6 +223,7 @@ function buildTableReceipt(sale, s, { hasLogo = false, copy = '' } = {}) {
     b.hr();
     for (const r of rows) {
       wrap(r.name, jW).forEach((part, i) => b.raw(i === 0 ? line(r.no, part, r.qty, r.price, r.total) : line('', part, '', '', '')));
+      if (r.note) wrap('* ' + r.note, jW).forEach(part => b.raw(line('', part, '', '', '')));
       if (r.disc) b.raw(line('', 'Diskon', '', '', r.discStr));
     }
   } else {
@@ -206,16 +238,19 @@ function buildTableReceipt(sale, s, { hasLogo = false, copy = '' } = {}) {
     b.hr();
     rows.forEach(r => {
       wrap(r.name, avail).forEach((part, i) => b.raw(pre(i ? '' : r.no) + part));
+      if (r.note) wrap('* ' + r.note, avail).forEach(part => b.raw(pre('') + part));
       b.raw(pre('') + nums(r.qty, r.price, r.total));
       if (r.disc) b.raw(pre('') + nums('', 'Diskon', r.discStr));
     });
   }
   b.hr();
 
-  const adj = sale.discount || sale.service || sale.tax || sale.extra || sale.roundAdj;
+  const adj = sale.discount || sale.service || sale.tax || sale.extra || sale.roundAdj || sale.vDisc || sale.pDisc || sale.express;
   if (adj) { b.row(`Subtotal (${sale.qty} item)`, rp(sale.subtotal, false)); extraLines(b, sale); }
   b.row('TOTAL', rp(sale.total), { bold: true, tall: true });
   payLines(b, sale, s);
+  stampLines(b, sale, s);
+  memberLines(b, sale, s);
   tailLines(b, sale, s);
 
   b.hr();
@@ -247,8 +282,9 @@ export function buildLabelReceipt(sale, s, { index = 1, total = 1 } = {}) {
   b.row(sale.no, total > 1 ? `Kantong ${index}/${total}` : '', { bold: true });
   b.row('Masuk', fmtReceiptDate(sale.date));
   if (sale.due) b.row('Selesai', dueFmt(sale.due), { bold: true });
+  orderInfo(sale).forEach(([k, v]) => b.row(k, v, { bold: k === 'Rak' || k === 'Pengambilan' || k === 'Layanan' }));
   b.hr();
-  sale.items.forEach(it => b.row(it.name, fmtQty(it.qty, it.unit)));
+  sale.items.forEach(it => { b.row(it.name, fmtQty(it.qty, it.unit)); if (it.note) b.text('  * ' + it.note); });
   if (sale.note) { b.hr(); b.text('Catatan: ' + sale.note, { bold: true }); }
   b.hr();
   b.text(sale.status === 'debt' ? `BELUM LUNAS - sisa ${rp(sale.total - (sale.payments || []).reduce((a, p) => a + p.amount, 0))}` : 'LUNAS', { align: 'c', bold: true });

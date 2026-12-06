@@ -1,6 +1,6 @@
 import { useMemo, useState } from 'react';
 import { motion } from 'framer-motion';
-import { Banknote, QrCode, Landmark, Smartphone, HandCoins, Printer, Check, User } from 'lucide-react';
+import { Banknote, QrCode, Landmark, Smartphone, HandCoins, Printer, Check, User, Wallet, Copy } from 'lucide-react';
 import { useStore, calcCart } from '../store.js';
 import { nav, toast } from '../ui.js';
 import { rp } from '../lib/format.js';
@@ -13,6 +13,7 @@ const M = [
   { id: 'qris', name: 'QRIS', icon: QrCode },
   { id: 'transfer', name: 'Transfer', icon: Landmark },
   { id: 'ewallet', name: 'E-Wallet', icon: Smartphone },
+  { id: 'saldo', name: 'Saldo', icon: Wallet },
   { id: 'debt', name: 'Kasbon', icon: HandCoins }
 ];
 
@@ -33,12 +34,15 @@ export default function Payment() {
   const [pickOpen, setPickOpen] = useState(false);
   const sug = useMemo(() => suggestions(c.total, s.quickCash || []), [c.total]);
   const change = paid - c.total;
-  const isCash = method === 'cash', isDebt = method === 'debt';
-  const canPay = c.lines.length > 0 && (isDebt ? cust.trim().length > 0 && dp < c.total : isCash ? paid >= c.total : true);
+  const isCash = method === 'cash', isDebt = method === 'debt', isSaldo = method === 'saldo';
+  const qris = useStore(st => st.qris);
+  const custObj = useStore(st => (cart.customerId ? st.customers.find(x => x.id === cart.customerId) : null));
+  const bal = custObj?.balance || 0;
+  const canPay = c.lines.length > 0 && (isDebt ? dp < c.total : isCash ? paid >= c.total : isSaldo ? !!custObj && bal >= c.total : true);
 
   const pay = print => {
     if (!canPay) return;
-    if (isDebt) useStore.getState().setCart({ customer: cust.trim() });
+    if (isDebt && cust.trim() !== (cart.customer || '')) useStore.getState().setCart({ customer: cust.trim() });
     const sale = useStore.getState().checkout({ method: isDebt ? 'cash' : method, paid: isDebt ? dp : isCash ? paid : c.total, debt: isDebt });
     fx('cash');
     nav.replace('done', { saleId: sale.id, print });
@@ -66,7 +70,7 @@ export default function Payment() {
       </motion.div>
 
       <div className="section-title">Cara bayar</div>
-      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(5, 1fr)', gap: 8 }}>
+      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: 8 }}>
         {M.map(m => (m.id === 'debt' && s.trackOrders ? { ...m, name: 'Bayar Nanti' } : m)).map(m => {
           const on = method === m.id; const Icon = m.icon;
           return (
@@ -91,6 +95,25 @@ export default function Payment() {
         </motion.div>
       </>}
 
+      {method === 'qris' && qris && (
+        <div className="card mt16" style={{ textAlign: 'center', background: '#fff' }}>
+          <div className="bold" style={{ color: '#111' }}>Scan untuk bayar {rp(c.total)}</div>
+          <img src={qris} alt="QRIS" style={{ width: '100%', maxWidth: 340, marginTop: 8, borderRadius: 12 }} />
+        </div>
+      )}
+      {method === 'transfer' && s.bankInfo && (
+        <div className="card mt16">
+          <div className="bold">Rekening tujuan</div>
+          {s.bankInfo.split('\n').filter(Boolean).map((l, i) => <div key={i} className="row mt8" style={{ gap: 8 }}><span className="grow num bold">{l}</span><button className="icon-btn" onClick={async () => { const n = (l.match(/\d[\d\s-]{5,}/) || [l])[0].replace(/\D/g, ''); try { await navigator.clipboard.writeText(n); toast('No. rekening disalin'); } catch { /* */ } }}><Copy size={18} /></button></div>)}
+        </div>
+      )}
+      {isSaldo && (
+        <div className="card mt16" style={{ background: custObj && bal >= c.total ? 'var(--income-soft)' : 'var(--expense-soft)', boxShadow: 'none' }}>
+          {!custObj ? <><div className="bold">Pilih pelanggan dulu</div><div className="small muted mt8">Bayar pakai saldo hanya untuk pelanggan tersimpan yang punya deposit.</div><button className="btn soft sm mt12" onClick={() => setPickOpen(true)}><User size={18} /> Pilih pelanggan</button></>
+            : <><div className="row" style={{ justifyContent: 'space-between' }}><span className="bold">Saldo {custObj.name}</span><span className="bold num">{rp(bal)}</span></div>
+              {bal >= c.total ? <div className="small mt8">Sisa saldo setelah bayar: <b className="num">{rp(bal - c.total)}</b></div> : <div className="small bold red mt8">Saldo kurang {rp(c.total - bal)}. Isi saldo dulu di halaman pelanggan.</div>}</>}
+        </div>
+      )}
       {(method === 'qris' || method === 'transfer' || method === 'ewallet') && (
         <div className="card mt16" style={{ background: 'var(--info-soft)', boxShadow: 'none' }}>
           <div className="bold">Pastikan uang sudah masuk</div>
@@ -104,7 +127,7 @@ export default function Payment() {
           <div className="small muted mt8">{s.trackOrders ? 'Pelanggan membayar saat mengambil pesanan. Bisa juga bayar DP dulu di bawah.' : 'Transaksi dicatat sebagai utang pelanggan. Anda bisa melunasinya nanti dari menu Kasbon.'}</div>
         </div>
         <div className="mt16">
-          <Field label="Nama pelanggan (wajib)">
+          <Field label="Nama pelanggan (opsional)" hint="Boleh kosong, transaksi dicari pakai no. nota">
             <div className="row gap8"><div className="input-wrap grow"><span className="prefix"><User size={18} /></span><input className="input" value={cust} onChange={e => { setCust(e.target.value); useStore.getState().setCart({ customerId: null }); }} placeholder="Contoh: Pak Budi" /></div>
               <button className="btn soft" style={{ height: 54 }} onClick={() => setPickOpen(true)}>Pilih</button></div>
           </Field>

@@ -14,6 +14,7 @@ import { rp, greeting, fmtDateLong, fmtTime, startOfDay } from '../lib/format.js
 import { BarChart } from '../components/charts.jsx';
 import { fx } from '../lib/fx.js';
 import { SaleRow } from './Sales.jsx';
+import { Reminders } from './Extras.jsx';
 
 export function PrinterPill() {
   const p = usePrinter(); const name = useStore(s => s.settings.printerName);
@@ -172,6 +173,8 @@ export default function Home() {
               )}
             </div>
           )}
+
+          <Reminders />
 
           <div className="section-title">Penjualan 7 hari</div>
           <div className="card"><BarChart data={series} /></div>

@@ -1,11 +1,12 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
-import { Truck, Search, PenLine, PauseCircle, Minus, Plus, Trash2, ShoppingCart, ChevronRight, Star, User, StickyNote, Percent, Play, PackagePlus, Sparkles, X, Phone, CalendarClock, Scale } from 'lucide-react';
+import { Truck, Search, PenLine, PauseCircle, Minus, Plus, Trash2, ShoppingCart, ChevronRight, Star, User, StickyNote, Percent, Play, PackagePlus, Sparkles, X, Phone, CalendarClock, Scale, Calculator, ScanLine, Ticket, Gift, Zap, Shirt, Flower2, Home as HomeIcon, Camera, Keyboard } from 'lucide-react';
+import { CalcSheet, ScanSheet, PhotoStrip } from './Extras.jsx';
 import { useStore, calcCart, isDec, fmtQty, bizOf } from '../store.js';
 import { useUI, nav, toast, confirmDialog } from '../ui.js';
 import { rp, fmtTime, relDay, startOfDay, toDateInput, fromDateInput, HARI } from '../lib/format.js';
 import { fx } from '../lib/fx.js';
-import { Header, Sheet, Field, MoneyInput, Seg, Empty, NumInput, useWide, DecimalPad } from '../components/ui.jsx';
+import { Header, Sheet, Field, MoneyInput, Seg, Empty, NumInput, useWide, DecimalPad, Toggle } from '../components/ui.jsx';
 import { ArtBox } from '../components/art.jsx';
 import { ProductSheet } from './Products.jsx';
 import { CustomerField } from '../components/CustomerPicker.jsx';
@@ -105,8 +106,17 @@ function CartContent({ onEdit, onWeigh }) {
   const [showExtra, setShowExtra] = useState(false);
   const [customDue, setCustomDue] = useState(false);
   const savedPhone = cart.customerId ? customers.find(x => x.id === cart.customerId)?.phone : '';
-  useEffect(() => { if (s.trackOrders && cart.items.length && cart.due === null) setCart({ due: dueAt(s.dueDays ?? 2) }); }, [cart.items.length, s.trackOrders]);
+  // estimasi selesai otomatis: layanan paling lama (atau kilat = hari ini), kecuali kasir sudah memilih sendiri
+  const autoDays = cart.express ? 0 : cart.items.reduce((m, i) => (i.days != null ? Math.max(m ?? 0, i.days) : m), null);
+  useEffect(() => {
+    if (!s.trackOrders || !cart.items.length || cart.dueManual) return;
+    const want = dueAt(autoDays ?? (s.dueDays ?? 2));
+    if (cart.due === null || (cart.due && startOfDay(cart.due) !== startOfDay(want))) setCart({ due: want });
+  }, [cart.items.length, s.trackOrders, autoDays]);
   const laundry = s.bizType === 'laundry';
+  const cust = useStore(st => (cart.customerId ? st.customers.find(x => x.id === cart.customerId) : null));
+  const [vIn, setVIn] = useState(cart.voucher || '');
+  const parfums = s.parfums || [];
   const dueOpts = [[0, 'Hari ini'], [1, 'Besok'], [2, '2 hari'], [3, '3 hari']];
   return (
     <>
@@ -116,6 +126,8 @@ function CartContent({ onEdit, onWeigh }) {
             <button className="grow" style={{ textAlign: 'left', minWidth: 0 }} onClick={() => { fx('tap'); onEdit(l); }}>
               <div className="t ellipsis">{l.emoji ? l.emoji + ' ' : ''}{l.name}</div>
               <div className="s num">{l.grosir ? <><s>{rp(l.basePrice)}</s> <b className="prim">{rp(l.price)} grosir</b></> : rp(l.price)}{l.unit && l.unit !== 'pcs' ? '/' + l.unit : ''} {l.disc ? <span className="red">· diskon {rp(l.disc)}</span> : null}</div>
+              {l.minApplied && <div className="tiny bold" style={{ color: '#C27C00' }}>Dihitung minimal {fmtQty(l.minQty, l.unit)}</div>}
+              {l.note && <div className="tiny muted">📝 {l.note}</div>}
               <div className="bold num mt8">{rp(l.total)}</div>
             </button>
             {isDec(l.unit)
@@ -126,7 +138,7 @@ function CartContent({ onEdit, onWeigh }) {
       </div>
 
       <div className="card mt12" style={{ padding: 14 }}>
-        <CustomerField required={s.trackOrders} />
+        <CustomerField />
         {s.trackOrders && cart.customer && !savedPhone && (
           <Field label="No. HP / WhatsApp" hint="Untuk kabar saat pesanan sudah siap">
             <div className="input-wrap"><span className="prefix"><Phone size={18} /></span><input className="input" inputMode="tel" value={cart.phone || ''} onChange={e => setCart({ phone: e.target.value })} placeholder="08xxxxxxxxxx" /></div>
@@ -135,14 +147,35 @@ function CartContent({ onEdit, onWeigh }) {
         {s.trackOrders && (
           <Field label={laundry ? 'Estimasi cucian selesai' : 'Estimasi selesai'}>
             <div className="row gap8" style={{ flexWrap: 'wrap' }}>
-              {dueOpts.map(([d, l]) => { const ts = dueAt(d); const on = cart.due && startOfDay(cart.due) === startOfDay(ts) && !customDue; return <button key={d} className={'chip' + (on ? ' on' : '')} onClick={() => { fx('tap'); setCustomDue(false); setCart({ due: ts }); }}>{l}</button>; })}
+              {dueOpts.map(([d, l]) => { const ts = dueAt(d); const on = cart.due && startOfDay(cart.due) === startOfDay(ts) && !customDue; return <button key={d} className={'chip' + (on ? ' on' : '')} onClick={() => { fx('tap'); setCustomDue(false); setCart({ due: ts, dueManual: true }); }}>{l}</button>; })}
               <button className={'chip' + (customDue ? ' on' : '')} onClick={() => { fx('tap'); setCustomDue(true); }}><CalendarClock size={15} /> Pilih tanggal</button>
-              <button className={'chip' + (!cart.due ? ' on' : '')} onClick={() => { fx('tap'); setCustomDue(false); setCart({ due: 0 }); }}>Langsung selesai</button>
+              <button className={'chip' + (!cart.due ? ' on' : '')} onClick={() => { fx('tap'); setCustomDue(false); setCart({ due: 0, dueManual: true }); }}>Langsung selesai</button>
             </div>
-            {customDue && <input type="date" className="input mt8" value={cart.due ? toDateInput(cart.due) : ''} min={toDateInput(Date.now())} onChange={e => { if (!e.target.value) return; const t = fromDateInput(e.target.value); const d = new Date(t); d.setHours(17, 0, 0, 0); setCart({ due: d.getTime() }); }} />}
-            {cart.due ? <div className="small bold prim mt8"><CalendarClock size={14} style={{ verticalAlign: -2 }} /> Selesai: {dueLabel(cart.due)}</div> : null}
+            {customDue && <input type="date" className="input mt8" value={cart.due ? toDateInput(cart.due) : ''} min={toDateInput(Date.now())} onChange={e => { if (!e.target.value) return; const t = fromDateInput(e.target.value); const d = new Date(t); d.setHours(17, 0, 0, 0); setCart({ due: d.getTime(), dueManual: true }); }} />}
+            {cart.due ? <div className="small bold prim mt8"><CalendarClock size={14} style={{ verticalAlign: -2 }} /> Selesai: {dueLabel(cart.due)}{!cart.dueManual && autoDays != null ? ' · otomatis dari layanan' : ''}</div> : null}
           </Field>
         )}
+        {s.trackOrders && <>
+          <div className="row" style={{ padding: '4px 0 12px', gap: 12 }}>
+            <Zap size={20} color="#C27C00" /><div className="grow"><div className="bold">Layanan kilat</div><div className="tiny muted">+{s.expressPct}% · selesai hari ini</div></div>
+            <Toggle on={!!cart.express} onChange={v => { fx('tap'); setCart({ express: v, dueManual: false }); }} />
+          </div>
+          <div className="row" style={{ padding: '0 0 12px', gap: 12 }}>
+            <HomeIcon size={20} color="var(--info)" /><div className="grow"><div className="bold">Antar ke rumah</div><div className="tiny muted">{cart.address ? cart.address : 'Isi alamat di data pelanggan'}</div></div>
+            <Toggle on={!!cart.delivery} onChange={v => { fx('tap'); setCart({ delivery: v }); }} />
+          </div>
+          {laundry && <Field label="Jumlah potong pakaian (opsional)" hint="Dicetak di nota supaya tidak ada yang hilang">
+            <div className="row gap8"><div className="input-wrap grow"><span className="prefix"><Shirt size={18} /></span><input className="input num" inputMode="numeric" value={cart.pcs || ''} onChange={e => setCart({ pcs: Number(e.target.value.replace(/\D/g, '')) || 0 })} placeholder="0" /></div>
+              <button className="icon-btn solid" style={{ height: 54, width: 54 }} onClick={() => setCart({ pcs: Math.max(0, (cart.pcs || 0) - 1) })}><Minus size={20} /></button>
+              <button className="icon-btn solid" style={{ height: 54, width: 54 }} onClick={() => setCart({ pcs: (cart.pcs || 0) + 1 })}><Plus size={20} /></button></div>
+          </Field>}
+          {parfums.length > 0 && <Field label="Pewangi">
+            <div className="row gap8" style={{ flexWrap: 'wrap' }}>{parfums.map(p => <button key={p} className={'chip' + (cart.parfum === p ? ' on' : '')} onClick={() => { fx('tap'); setCart({ parfum: cart.parfum === p ? '' : p }); }}><Flower2 size={14} /> {p}</button>)}</div>
+          </Field>}
+          <Field label="Foto kondisi barang (opsional)" hint="Bukti kondisi saat diterima, misal noda atau sobek">
+            <PhotoStrip ids={cart.photos || []} onChange={photos => setCart({ photos })} />
+          </Field>
+        </>}
         <Field label="Catatan (opsional)">
           <div className="input-wrap"><span className="prefix"><StickyNote size={18} /></span><input className="input" value={cart.note} onChange={e => setCart({ note: e.target.value })} placeholder={laundry ? 'Contoh: jangan dicampur baju putih' : 'Contoh: pedas, dibungkus'} /></div>
         </Field>
@@ -151,6 +184,21 @@ function CartContent({ onEdit, onWeigh }) {
             ? <button className="btn outline block sm" onClick={() => setShowExtra(true)}><Truck size={18} /> {s.extraLabel || 'Biaya tambahan'}</button>
             : <div className="grow"><Field label={`${s.extraLabel || 'Biaya tambahan'} (Rp)`}><MoneyInput value={cart.extra} onChange={v => setCart({ extra: v })} /></Field></div>}
         </div>
+        <Field label="Kode voucher (opsional)">
+          <div className="row gap8">
+            <div className="input-wrap grow"><span className="prefix"><Ticket size={18} /></span><input className="input" style={{ textTransform: 'uppercase', fontWeight: 800 }} value={vIn} onChange={e => setVIn(e.target.value.replace(/[^a-zA-Z0-9]/g, '').toUpperCase())} onKeyDown={e => e.key === 'Enter' && setCart({ voucher: vIn })} placeholder="HEMAT10" /></div>
+            {cart.voucher ? <button className="btn outline sm" style={{ height: 54 }} onClick={() => { setVIn(''); setCart({ voucher: '' }); }}><X size={18} /></button>
+              : <button className="btn soft sm" style={{ height: 54 }} disabled={!vIn} onClick={() => { fx('tap'); setCart({ voucher: vIn }); }}>Pakai</button>}
+          </div>
+          {cart.voucher && (c.voucher ? <div className="small bold green mt8">✓ {c.voucher.code}: hemat {rp(c.vDisc)}</div> : <div className="small bold red mt8">{c.voucherErr}</div>)}
+        </Field>
+        {s.pointsOn && cust && (cust.points || 0) > 0 && (
+          <div className="card flat row" style={{ gap: 10, marginBottom: 12, padding: 12 }}>
+            <Gift size={20} color="#C27C00" />
+            <div className="grow"><div className="bold small">Poin {cust.name}: {cust.points}</div><div className="tiny muted">1 poin = {rp(s.pointValue)}{c.pDisc ? ` · dipakai ${c.pointsUsed} poin (−${rp(c.pDisc)})` : ''}</div></div>
+            {cart.pointsUsed ? <button className="btn sm outline" onClick={() => setCart({ pointsUsed: 0 })}>Batal</button> : <button className="btn sm accent" onClick={() => { fx('success'); setCart({ pointsUsed: cust.points }); }}>Tukar</button>}
+          </div>
+        )}
         {!showDisc && !cart.discVal ? (
           <button className="btn soft block sm" onClick={() => setShowDisc(true)}><Percent size={18} /> Tambah diskon</button>
         ) : (
@@ -168,6 +216,9 @@ function CartContent({ onEdit, onWeigh }) {
       <div className="card mt12">
         <div className="kv"><span>Subtotal</span><span className="num">{rp(c.subtotal)}</span></div>
         {c.discount > 0 && <div className="kv"><span>Diskon</span><span className="num red">-{rp(c.discount)}</span></div>}
+        {c.vDisc > 0 && <div className="kv"><span>Voucher {c.voucher.code}</span><span className="num red">-{rp(c.vDisc)}</span></div>}
+        {c.pDisc > 0 && <div className="kv"><span>Tukar {c.pointsUsed} poin</span><span className="num red">-{rp(c.pDisc)}</span></div>}
+        {c.express > 0 && <div className="kv"><span>Kilat +{s.expressPct}%</span><span className="num">{rp(c.express)}</span></div>}
         {c.service > 0 && <div className="kv"><span>Layanan {s.servicePct}%</span><span className="num">{rp(c.service)}</span></div>}
         {c.tax > 0 && <div className="kv"><span>Pajak {s.taxPct}%</span><span className="num">{rp(c.tax)}</span></div>}
         {c.extra > 0 && <div className="kv"><span>{s.extraLabel || 'Biaya tambahan'}</span><span className="num">{rp(c.extra)}</span></div>}
@@ -185,7 +236,6 @@ function useCartActions(onDone) {
   const hold = () => { useStore.getState().holdCart(); fx('success'); toast('Pesanan ditahan. Lanjutkan kapan saja.'); onDone?.(); };
   const pay = () => {
     const cart = useStore.getState().cart;
-    if (s.trackOrders && cart.due && !cart.customer.trim()) { fx('error'); toast('Isi nama pelanggan dulu', { type: 'error' }); return; }
     onDone?.(); nav.push('payment');
   };
   const clear = async () => { if (await confirmDialog({ title: 'Kosongkan pesanan?', message: 'Semua barang di pesanan ini akan dihapus.', ok: 'Kosongkan', danger: true })) { useStore.getState().clearCart(); fx('remove'); onDone?.(); } };
@@ -242,14 +292,14 @@ function CartPanel({ onEdit, onWeigh }) {
 function LineSheet({ line, onClose }) {
   const [f, setF] = useState(null);
   const dec = isDec(line?.unit);
-  useEffect(() => { if (line) setF({ qty: line.qty, qtyS: toStr(line.qty), price: line.basePrice ?? line.price, disc: line.disc || 0, name: line.name }); }, [line]);
+  useEffect(() => { if (line) setF({ qty: line.qty, qtyS: toStr(line.qty), price: line.basePrice ?? line.price, disc: line.disc || 0, name: line.name, note: line.note || '' }); }, [line]);
   const { updateLine, removeLine } = useStore.getState();
   const qty = f ? (dec ? toNum(f.qtyS) : f.qty) : 0;
   return (
     <Sheet open={!!line} onClose={onClose} title="Ubah barang"
       footer={<div className="row gap12">
         <button className="btn outline" style={{ color: 'var(--expense)' }} onClick={() => { removeLine(line.key); fx('remove'); onClose(); }}><Trash2 size={20} /> Hapus</button>
-        <button className="btn primary grow" disabled={!qty} onClick={() => { updateLine(line.key, { qty, price: f.price, priceEdited: line.priceEdited || f.price !== (line.basePrice ?? line.price), disc: Math.min(f.disc, Math.round(f.price * qty)), name: f.name || line.name }); fx('success'); onClose(); }}>Simpan</button>
+        <button className="btn primary grow" disabled={!qty} onClick={() => { updateLine(line.key, { qty, price: f.price, priceEdited: line.priceEdited || f.price !== (line.basePrice ?? line.price), disc: Math.min(f.disc, Math.round(f.price * qty)), name: f.name || line.name, note: f.note.trim() }); fx('success'); onClose(); }}>Simpan</button>
       </div>}>
       {f && <>
         <Field label="Nama barang"><input className="input" value={f.name} onChange={e => setF({ ...f, name: e.target.value })} /></Field>
@@ -260,6 +310,7 @@ function LineSheet({ line, onClose }) {
         </Field>
         <Field label={`Harga per ${line.unit && line.unit !== 'pcs' ? line.unit : 'barang'}`} hint="Ubah harga khusus untuk transaksi ini saja"><MoneyInput value={f.price} onChange={v => setF({ ...f, price: v })} /></Field>
         <Field label="Diskon untuk barang ini (Rp)"><MoneyInput value={f.disc} onChange={v => setF({ ...f, disc: v })} /></Field>
+        <Field label="Catatan barang ini (opsional)" hint="Tercetak di nota, misal: noda di kerah, kancing lepas"><div className="input-wrap"><span className="prefix"><StickyNote size={18} /></span><input className="input" value={f.note} onChange={e => setF({ ...f, note: e.target.value })} placeholder="Contoh: noda di kerah" /></div></Field>
         <div className="card flat row" style={{ justifyContent: 'space-between' }}><span className="muted bold">Total</span><span className="bold num" style={{ fontSize: '1.15rem' }}>{rp(Math.max(0, Math.round(f.price * qty) - f.disc))}</span></div>
       </>}
     </Sheet>
@@ -323,6 +374,28 @@ export default function Cashier() {
   const [editP, setEditP] = useState(null);
   const [edit, setEdit] = useState(null);
   const [weigh, setWeigh] = useState(null);
+  const searchRef = useRef(null);
+  const onCode = code => {
+    const t = String(code).trim().toLowerCase();
+    const p = products.find(x => (x.sku || '').toLowerCase() === t) || products.find(x => x.name.toLowerCase() === t);
+    setSheet(null);
+    if (p) { add(p); toast(`${p.name} ditambahkan`); } else { setQ(code); toast(`Kode “${code}” belum ada di produk`, { type: 'error' }); }
+  };
+  // pintasan keyboard (laptop / tablet dengan keyboard)
+  useEffect(() => {
+    if (!s.shortcuts) return;
+    const h = e => {
+      const typing = /INPUT|TEXTAREA/.test(document.activeElement?.tagName || '');
+      if (e.key === 'F2' || (e.key === '/' && !typing)) { e.preventDefault(); searchRef.current?.focus(); }
+      else if (e.key === 'F4') { e.preventDefault(); setSheet('calc'); }
+      else if (e.key === 'F7') { e.preventDefault(); setSheet('scan'); }
+      else if (e.key === 'F8') { e.preventDefault(); setSheet('manual'); }
+      else if (e.key === 'F9') { e.preventDefault(); if (useStore.getState().cart.items.length) nav.push('payment'); }
+      else if (e.key === 'F10') { e.preventDefault(); useStore.getState().holdCart(); toast('Pesanan ditahan'); }
+      else if (e.key === 'Enter' && document.activeElement === searchRef.current && list.length === 1) { e.preventDefault(); add(list[0]); setQ(''); }
+    };
+    window.addEventListener('keydown', h); return () => window.removeEventListener('keydown', h);
+  });
   useEffect(() => { if (useUI.getState().cashierIntent === 'held') { setSheet('held'); useUI.setState({ cashierIntent: null }); } }, []);
   useEffect(() => { if (wide && sheet === 'cart') setSheet(null); }, [wide]);
   const counts = useMemo(() => { const m = {}; cart.items.forEach(i => { if (i.pid && !i.custom) m[i.pid] = (m[i.pid] || 0) + i.qty; }); return m; }, [cart.items]);
@@ -347,11 +420,13 @@ export default function Cashier() {
           <button className="icon-btn solid" style={{ position: 'relative' }} onClick={() => { fx('tap'); setSheet('held'); }} aria-label="Pesanan ditahan">
             <PauseCircle size={22} />{held.length > 0 && <span className="badge" style={{ position: 'absolute', top: -4, right: -4, background: 'var(--info)', color: '#fff' }}>{held.length}</span>}
           </button>
-          <button className="icon-btn solid" onClick={() => { fx('tap'); setSheet('manual'); }} aria-label="Barang manual"><PenLine size={22} /></button>
+          <button className="icon-btn solid" onClick={() => { fx('tap'); setSheet('scan'); }} aria-label="Scan barcode" title="Scan (F7)"><ScanLine size={22} /></button>
+          <button className="icon-btn solid" onClick={() => { fx('tap'); setSheet('calc'); }} aria-label="Kalkulator" title="Kalkulator (F4)"><Calculator size={22} /></button>
+          <button className="icon-btn solid" onClick={() => { fx('tap'); setSheet('manual'); }} aria-label="Barang manual" title="Manual (F8)"><PenLine size={22} /></button>
         </>} />
       {products.length > 0 && <>
         <div className="pad" style={{ paddingBottom: 10, maxWidth: 'none' }}>
-          <div className="search"><Search size={20} /><input className="input" value={q} onChange={e => setQ(e.target.value)} placeholder={`Cari ${biz.item.toLowerCase()}…`} />
+          <div className="search"><Search size={20} /><input ref={searchRef} className="input" value={q} onChange={e => setQ(e.target.value)} placeholder={`Cari ${biz.item.toLowerCase()}…${wide && s.shortcuts ? ' (F2)' : ''}`} />
             {q && <button onClick={() => setQ('')} style={{ position: 'absolute', right: 12, top: 13 }}><X size={20} color="var(--muted)" /></button>}</div>
         </div>
         <div className="chips" style={{ paddingBottom: 10 }}>
@@ -404,6 +479,8 @@ export default function Cashier() {
       {wide ? <div className="page cashier-split" style={{ flexDirection: 'row' }}>{catalogue}<CartPanel onEdit={setEdit} onWeigh={setWeigh} /></div> : catalogue}
       {!wide && <CartSheet open={sheet === 'cart'} onClose={() => setSheet(null)} onEdit={setEdit} onWeigh={setWeigh} />}
       <ManualSheet open={sheet === 'manual'} onClose={() => setSheet(null)} />
+      <CalcSheet open={sheet === 'calc'} onClose={() => setSheet(null)} />
+      <ScanSheet open={sheet === 'scan'} onClose={() => setSheet(null)} onCode={onCode} />
       <HeldSheet open={sheet === 'held'} onClose={() => setSheet(null)} />
       <LineSheet line={edit} onClose={() => setEdit(null)} />
       <WeighSheet target={weigh} onClose={() => setWeigh(null)} />
