@@ -1,4 +1,6 @@
 import { RackSheet, PhotoStrip } from './Extras.jsx';
+import { RatingRow } from './Extras2.jsx';
+import { speakSale, confetti } from '../lib/extras2.js';
 import { waNota } from '../lib/extras.js';
 import { openWa } from './Customers.jsx';
 import { Archive } from 'lucide-react';
@@ -118,6 +120,16 @@ export function SaleDone({ saleId, print }) {
   const s = useStore(st => st.settings); const logo = useStore(st => st.logo);
   const did = useRef(false);
   useEffect(() => { if (sale && (print || s.autoPrint) && !did.current) { did.current = true; setTimeout(() => printSale(sale), 450); } }, []);
+  useEffect(() => {
+    if (!sale) return;
+    if (s.tts) setTimeout(() => speakSale(sale), 300);
+    // konfeti kalau transaksi ini yang membuat target harian tercapai
+    if (s.dailyTarget > 0 && s.confetti !== false && sale.status !== 'void') {
+      const from = new Date(sale.date).setHours(0, 0, 0, 0);
+      const today = useStore.getState().sales.filter(x => x.date >= from && x.status !== 'void').reduce((a, x) => a + x.total, 0);
+      if (today >= s.dailyTarget && today - sale.total < s.dailyTarget) { setTimeout(() => { confetti(); fx('success'); toast(`🎉 Target harian ${rp(s.dailyTarget)} tercapai!`, { duration: 4000 }); }, 500); }
+    }
+  }, []);
   if (!sale) return null;
   const blocks = buildSaleReceipt(sale, s, { hasLogo: !!logo });
   const finish = () => { nav.root(); useUI.getState().setTab('cashier'); };
@@ -207,6 +219,7 @@ export function SaleDetail({ id }) {
       </div>
       <LabelSheet sale={labelOpen ? sale : null} onClose={() => setLabelOpen(false)} />
       {sale.work && sale.status !== 'void' && <button className="btn sm ghost block mt8" onClick={() => setRackOpen(true)}><Archive size={17} /> {sale.rack ? `Rak ${sale.rack} · ubah` : 'Simpan nomor rak'}</button>}
+      {sale.status !== 'void' && <RatingRow sale={sale} />}
       {sale.photos?.length > 0 && <><div className="section-title">Foto kondisi barang</div><PhotoStrip ids={sale.photos} readOnly onChange={() => {}} /></>}
       <RackSheet sale={rackOpen ? sale : null} onClose={() => setRackOpen(false)} />
       <div className="section-title">Struk</div>

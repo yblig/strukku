@@ -102,6 +102,7 @@ export default function ReceiptSettings() {
         <Field label="Model struk" hint={isTableStyle(s) ? 'Tabel No, Jenis, Banyak, Harga, Total seperti nota laundry' : 'Daftar barang satu per satu seperti struk minimarket'}>
           <Seg value={s.receiptStyle || 'auto'} onChange={v => set({ receiptStyle: v })} options={[{ value: 'auto', label: 'Otomatis' }, { value: 'list', label: 'Daftar' }, { value: 'table', label: 'Tabel (nota)' }]} />
         </Field>
+        <Row title="Struk hemat kertas" sub="Tanpa baris kosong & kolom tanda tangan, struk lebih pendek"><Toggle on={!!s.compactReceipt} onChange={v => set({ compactReceipt: v })} /></Row>
         {isTableStyle(s) && <Row title="Kolom tanda tangan" sub="Penerima dan Hormat Kami di bawah nota"><Toggle on={s.showSign !== false} onChange={v => set({ showSign: v })} /></Row>}
         <Field label="Ukuran kertas printer"><Seg value={s.paper} onChange={v => set({ paper: v })} options={[{ value: 58, label: '58 mm (kecil)' }, { value: 80, label: '80 mm (besar)' }]} /></Field>
         <Row title="Tampilkan nama kasir"><Toggle on={s.showCashier} onChange={v => set({ showCashier: v })} /></Row>

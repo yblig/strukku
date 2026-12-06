@@ -126,3 +126,26 @@ Produk & aplikasi
 84. Tugas harian
 85. Riwayat aktivitas
 86. Pusat pengingat di Beranda
+
+## v1.5 — 20 fitur keren
+87. Layar pelanggan (pesanan, total & QRIS untuk pembeli)
+88. Suara total, kembalian & terima kasih (text-to-speech, angka dibaca dalam kata)
+89. Warna aplikasi (hijau, biru, ungu, pink, oranye, toska, hitam)
+90. Konfeti saat target harian tercapai
+91. Promo otomatis per hari / jam
+92. Diskon otomatis per grup pelanggan
+93. Jadwal jemput rutin + WA "otw jemput"
+94. Rute antar + Google Maps
+95. Pelanggan lama tidak datang + WA sapa
+96. Perkiraan omzet akhir bulan
+97. Grafik omzet 12 bulan
+98. Produk paling untung (30 hari)
+99. Produk tidak laku (30 hari)
+100. Statistik cucian masuk hari ini (kg, potong, nota)
+101. Rating kepuasan pelanggan + ringkasan
+102. Catatan komplain + penyelesaian
+103. Daftar harga: kirim WA / salin / cetak
+104. Struk hemat kertas
+105. Hitung mundur estimasi selesai
+106. Layar penuh untuk tablet kasir
+Tombol scan otomatis disembunyikan di mode laundry (bisa dinyalakan di Tampilan & Suara).

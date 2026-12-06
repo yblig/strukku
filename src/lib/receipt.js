@@ -44,7 +44,7 @@ function rowLines(left, right, w) {
 }
 
 // ---------- block builder ----------
-function B(w) {
+function B(w, compact = false) {
   const blocks = [];
   const api = {
     blocks,
@@ -65,7 +65,7 @@ function B(w) {
       return api;
     },
     hr(ch = '-') { blocks.push({ t: 'line', text: ch.repeat(w), align: 'l' }); return api; },
-    blank() { blocks.push({ t: 'line', text: '', align: 'l' }); return api; },
+    blank() { if (!compact) blocks.push({ t: 'line', text: '', align: 'l' }); return api; },
     logo() { blocks.push({ t: 'logo' }); return api; },
     qr(data) { blocks.push({ t: 'qr', data }); return api; }
   };
@@ -97,6 +97,7 @@ function payLines(b, sale, s) {
 function extraLines(b, sale) {
   if (sale.discount) b.row('Diskon' + (sale.discLabel ? ` ${sale.discLabel}` : ''), '-' + rp(sale.discount, false));
   if (sale.vDisc) b.row(`Voucher ${sale.voucher}`, '-' + rp(sale.vDisc, false));
+  if (sale.promoDisc) b.row(`Promo ${sale.promo}`, '-' + rp(sale.promoDisc, false));
   if (sale.pDisc) b.row(`Tukar ${sale.pointsUsed} poin`, '-' + rp(sale.pDisc, false));
   if (sale.express) b.row('Layanan kilat', rp(sale.express, false));
   if (sale.service) b.row(`Layanan ${sale.servicePct}%`, rp(sale.service, false));
@@ -142,7 +143,7 @@ export function buildSaleReceipt(sale, s, opts = {}) {
 
 function buildListReceipt(sale, s, { hasLogo = false, copy = '' } = {}) {
   const w = charsFor(s.paper);
-  const b = B(w);
+  const b = B(w, !!s.compactReceipt);
   storeHead(b, s, hasLogo);
   b.hr('=');
   if (copy) b.text(copy, { align: 'c', bold: true });
@@ -170,7 +171,7 @@ function buildListReceipt(sale, s, { hasLogo = false, copy = '' } = {}) {
   stampLines(b, sale, s);
   memberLines(b, sale, s);
   tailLines(b, sale, s);
-  if (sale.due && s.bizType === 'laundry') { b.hr(); b.text('Bawa nota ini saat mengambil cucian.', { align: 'c' }); }
+  if (sale.due && s.bizType === 'laundry' && !s.compactReceipt) { b.hr(); b.text('Bawa nota ini saat mengambil cucian.', { align: 'c' }); }
   b.hr('=');
   footLines(b, s);
   return b.blocks;
@@ -179,7 +180,7 @@ function buildListReceipt(sale, s, { hasLogo = false, copy = '' } = {}) {
 // Model nota: tabel No | Jenis | Banyaknya | Harga | Total + tanggal diambil + tanda tangan
 function buildTableReceipt(sale, s, { hasLogo = false, copy = '' } = {}) {
   const w = charsFor(s.paper);
-  const b = B(w);
+  const b = B(w, !!s.compactReceipt);
   const wide = w >= 48;
   storeHead(b, s, hasLogo);
   b.hr('=');
@@ -245,7 +246,7 @@ function buildTableReceipt(sale, s, { hasLogo = false, copy = '' } = {}) {
   }
   b.hr();
 
-  const adj = sale.discount || sale.service || sale.tax || sale.extra || sale.roundAdj || sale.vDisc || sale.pDisc || sale.express;
+  const adj = sale.discount || sale.service || sale.tax || sale.extra || sale.roundAdj || sale.vDisc || sale.pDisc || sale.express || sale.promoDisc;
   if (adj) { b.row(`Subtotal (${sale.qty} item)`, rp(sale.subtotal, false)); extraLines(b, sale); }
   b.row('TOTAL', rp(sale.total), { bold: true, tall: true });
   payLines(b, sale, s);
@@ -255,7 +256,7 @@ function buildTableReceipt(sale, s, { hasLogo = false, copy = '' } = {}) {
 
   b.hr();
   b.raw('Tanggal Diambil : ' + (sale.doneAt ? fmtReceiptDate(sale.doneAt) : '.'.repeat(Math.max(4, w - 18))));
-  if (s.showSign !== false) {
+  if (s.showSign !== false && !s.compactReceipt) {
     const half = Math.floor(w / 2);
     const cell = t => { const pad = Math.max(0, half - t.length); const l = Math.floor(pad / 2); return ' '.repeat(l) + t + ' '.repeat(pad - l); };
     const dots = '(' + '.'.repeat(Math.max(6, half - 4)) + ')';
@@ -264,7 +265,7 @@ function buildTableReceipt(sale, s, { hasLogo = false, copy = '' } = {}) {
     b.blank(); b.blank();
     b.raw(cell(dots) + cell(dots));
   }
-  if (sale.due && s.bizType === 'laundry') { b.blank(); b.text('Bawa nota ini saat mengambil cucian.', { align: 'c' }); }
+  if (sale.due && s.bizType === 'laundry' && !s.compactReceipt) { b.blank(); b.text('Bawa nota ini saat mengambil cucian.', { align: 'c' }); }
   b.hr('=');
   footLines(b, s);
   return b.blocks;

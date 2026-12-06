@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
-import { Truck, Search, PenLine, PauseCircle, Minus, Plus, Trash2, ShoppingCart, ChevronRight, Star, User, StickyNote, Percent, Play, PackagePlus, Sparkles, X, Phone, CalendarClock, Scale, Calculator, ScanLine, Ticket, Gift, Zap, Shirt, Flower2, Home as HomeIcon, Camera, Keyboard } from 'lucide-react';
+import { Truck, Search, PenLine, PauseCircle, Minus, Plus, Trash2, ShoppingCart, ChevronRight, Star, User, StickyNote, Percent, Play, PackagePlus, Sparkles, X, Phone, CalendarClock, Scale, Calculator, ScanLine, Ticket, Gift, Zap, Shirt, Flower2, Home as HomeIcon, Camera, Keyboard, Monitor } from 'lucide-react';
 import { CalcSheet, ScanSheet, PhotoStrip } from './Extras.jsx';
 import { useStore, calcCart, isDec, fmtQty, bizOf } from '../store.js';
 import { useUI, nav, toast, confirmDialog } from '../ui.js';
@@ -19,6 +19,7 @@ export function dueAt(days) {
   if (days === 0 && Date.now() > d.getTime() - 2 * 3600e3) return Date.now() + 3 * 3600e3;
   return d.getTime();
 }
+export const scanVisible = s => ((s.scanBtn || 'auto') === 'auto' ? s.bizType !== 'laundry' : s.scanBtn === 'on');
 export const dueLabel = ts => {
   const days = Math.round((startOfDay(ts) - startOfDay()) / 864e5);
   const t = new Date(ts); const hh = String(t.getHours()).padStart(2, '0') + ':' + String(t.getMinutes()).padStart(2, '0');
@@ -120,6 +121,7 @@ function CartContent({ onEdit, onWeigh }) {
   const dueOpts = [[0, 'Hari ini'], [1, 'Besok'], [2, '2 hari'], [3, '3 hari']];
   return (
     <>
+      <button className="btn soft sm block" style={{ marginBottom: 10 }} onClick={() => { fx('tap'); nav.push('display'); }}><Monitor size={18} /> Tampilkan ke pelanggan</button>
       <div className="list">
         {c.lines.map(l => (
           <div key={l.key} className="li" style={{ alignItems: 'center' }}>
@@ -219,6 +221,8 @@ function CartContent({ onEdit, onWeigh }) {
         {c.vDisc > 0 && <div className="kv"><span>Voucher {c.voucher.code}</span><span className="num red">-{rp(c.vDisc)}</span></div>}
         {c.pDisc > 0 && <div className="kv"><span>Tukar {c.pointsUsed} poin</span><span className="num red">-{rp(c.pDisc)}</span></div>}
         {c.express > 0 && <div className="kv"><span>Kilat +{s.expressPct}%</span><span className="num">{rp(c.express)}</span></div>}
+        {c.promoDisc > 0 && <div className="kv"><span>🎉 Promo {c.promo.name} <button className="tiny bold prim" onClick={() => setCart({ noPromo: true })}>batal</button></span><span className="num red">-{rp(c.promoDisc)}</span></div>}
+        {cart.noPromo && <div className="kv"><span className="tiny">Promo otomatis dimatikan <button className="tiny bold prim" onClick={() => setCart({ noPromo: false })}>pakai lagi</button></span><span /></div>}
         {c.service > 0 && <div className="kv"><span>Layanan {s.servicePct}%</span><span className="num">{rp(c.service)}</span></div>}
         {c.tax > 0 && <div className="kv"><span>Pajak {s.taxPct}%</span><span className="num">{rp(c.tax)}</span></div>}
         {c.extra > 0 && <div className="kv"><span>{s.extraLabel || 'Biaya tambahan'}</span><span className="num">{rp(c.extra)}</span></div>}
@@ -420,7 +424,7 @@ export default function Cashier() {
           <button className="icon-btn solid" style={{ position: 'relative' }} onClick={() => { fx('tap'); setSheet('held'); }} aria-label="Pesanan ditahan">
             <PauseCircle size={22} />{held.length > 0 && <span className="badge" style={{ position: 'absolute', top: -4, right: -4, background: 'var(--info)', color: '#fff' }}>{held.length}</span>}
           </button>
-          <button className="icon-btn solid" onClick={() => { fx('tap'); setSheet('scan'); }} aria-label="Scan barcode" title="Scan (F7)"><ScanLine size={22} /></button>
+          {scanVisible(s) && <button className="icon-btn solid" onClick={() => { fx('tap'); setSheet('scan'); }} aria-label="Scan barcode" title="Scan (F7)"><ScanLine size={22} /></button>}
           <button className="icon-btn solid" onClick={() => { fx('tap'); setSheet('calc'); }} aria-label="Kalkulator" title="Kalkulator (F4)"><Calculator size={22} /></button>
           <button className="icon-btn solid" onClick={() => { fx('tap'); setSheet('manual'); }} aria-label="Barang manual" title="Manual (F8)"><PenLine size={22} /></button>
         </>} />

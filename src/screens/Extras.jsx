@@ -5,7 +5,8 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import {
   Ticket, Gift, WashingMachine, QrCode, MessageCircle, PiggyBank, CalendarClock, Truck, CalendarDays, Cake, Megaphone, FileUp,
   ListChecks, History, Search, Send, Clock, ChevronRight, ChevronLeft, Plus, Trash2, X, Check, Camera, Calculator, ScanLine,
-  Coins, Package, Users, Receipt, Wallet, ImagePlus, RotateCcw, Printer, Tag, Archive, AlertTriangle
+  Coins, Package, Users, Receipt, Wallet, ImagePlus, RotateCcw, Printer, Tag, Archive, AlertTriangle,
+  Monitor, LineChart, BadgePercent, ListOrdered, UserX, MessageSquareWarning
 } from 'lucide-react';
 import { useStore, EXPENSE_CATS, WA_DEFAULTS, fillTpl, fmtQty, calcCart } from '../store.js';
 import { nav, toast, confirmDialog } from '../ui.js';
@@ -46,6 +47,17 @@ export function ExtrasHub() {
     <Page title="Fitur Lainnya" sub="Alat tambahan untuk usaha Anda">
       <div className="list">
         <Item icon={Search} color="var(--info)" title="Cari apa saja" sub="Produk, pelanggan, transaksi, catatan" onClick={() => nav.push('search')} />
+      </div>
+      <div className="section-title">Fitur keren</div>
+      <div className="list">
+        <Item icon={Monitor} color="var(--primary)" title="Layar pelanggan" sub="Tampilkan pesanan & total ke pembeli" onClick={() => nav.push('display')} />
+        <Item icon={LineChart} color="var(--income)" title="Analisis usaha" sub="Perkiraan omzet, 12 bulan, produk untung & tidak laku" onClick={() => nav.push('insights')} />
+        <Item icon={BadgePercent} color="#C27C00" title="Promo otomatis & diskon grup" sub={`${st.promos.filter(p => p.active !== false).length} promo aktif`} onClick={() => nav.push('promos')} />
+        <Item icon={ListOrdered} color="#1DA851" title="Daftar harga" sub="Kirim ke WA atau cetak" onClick={() => nav.push('pricelist')} />
+        <Item icon={CalendarClock} color="#2F6FDB" title="Jadwal jemput rutin" sub={`${st.pickups.filter(p => p.days?.includes(new Date().getDay())).length} jadwal hari ini`} onClick={() => nav.push('pickups')} />
+        <Item icon={Truck} color="#F2A93B" title="Rute antar" sub={`${st.sales.filter(x => x.delivery && x.work === 'ready' && x.status !== 'void').length} siap diantar`} onClick={() => nav.push('route')} />
+        <Item icon={UserX} color="var(--expense)" title="Pelanggan lama tidak datang" sub="Sapa lagi lewat WhatsApp" onClick={() => nav.push('lost')} />
+        <Item icon={MessageSquareWarning} color="#D9488F" title="Komplain pelanggan" sub={`${st.complaints.filter(c => c.status !== 'done').length} belum selesai`} onClick={() => nav.push('complaints')} />
       </div>
       <div className="section-title">Kasir & Pembayaran</div>
       <div className="list">
@@ -688,6 +700,10 @@ export function Reminders() {
   if (bills.length) items.push({ icon: CalendarClock, color: '#8E5BD8', text: `Tagihan: ${bills.map(b => b.name).slice(0, 2).join(', ')}${bills.some(b => today > (b.day || 1)) ? ' (lewat tempo)' : ' segera jatuh tempo'}`, go: 'bills' });
   const pay = st.payables.filter(p => !p.settledAt && p.due && p.due - Date.now() < 3 * 864e5);
   if (pay.length) items.push({ icon: Truck, color: 'var(--expense)', text: `Utang ke ${pay[0].supplier}${pay.length > 1 ? ` +${pay.length - 1}` : ''} jatuh tempo`, go: 'payables' });
+  const pk = st.pickups.filter(p => p.days?.includes(new Date().getDay()) && !p.done?.[new Date().toDateString()]);
+  if (pk.length) items.push({ icon: Truck, color: '#2F6FDB', text: `Jemput hari ini: ${pk.map(p => p.name).slice(0, 3).join(', ')}`, go: 'pickups' });
+  const cp = st.complaints.filter(c => c.status !== 'done');
+  if (cp.length) items.push({ icon: MessageSquareWarning, color: '#D9488F', text: `${cp.length} komplain belum selesai`, go: 'complaints' });
   const todos = st.todos.filter(t => !todoDone(t));
   if (todos.length) items.push({ icon: ListChecks, color: 'var(--primary)', text: `${todos.length} tugas hari ini: ${todos[0].text}`, go: 'todos' });
   if (!items.length) return null;

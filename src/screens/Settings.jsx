@@ -1,4 +1,6 @@
-import { Keyboard } from 'lucide-react';
+import { Keyboard, Speech, PartyPopper, Maximize, ScanLine, Check } from 'lucide-react';
+import { BRANDS, speak, confetti, setFullscreen } from '../lib/extras2.js';
+import { scanVisible } from './Cashier.jsx';
 import { useState } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { ShieldCheck, KeyRound, Trash2, Sun, Moon, Smartphone, Volume2, Vibrate, Type, Download, Upload, AlertTriangle, ChevronDown, Lock, Wallet, BarChart3, Settings, Ban, DoorOpen, Database } from 'lucide-react';
@@ -120,11 +122,23 @@ export function Appearance() {
           </motion.button>
         ))}
       </div>
+      <div className="section-title">Warna aplikasi</div>
+      <div className="row gap8" style={{ flexWrap: 'wrap' }}>
+        {Object.entries(BRANDS).map(([k, b]) => (
+          <button key={k} onClick={() => { fx('tap'); set({ brand: k }); }} className="col" style={{ alignItems: 'center', gap: 4, width: 62 }}>
+            <span style={{ width: 44, height: 44, borderRadius: 22, background: `linear-gradient(150deg, ${b.l[1]}, ${b.l[2]})`, boxShadow: (s.brand || 'green') === k ? '0 0 0 3px var(--bg), 0 0 0 5.5px ' + b.l[0] : 'var(--shadow)', display: 'grid', placeItems: 'center' }}>{(s.brand || 'green') === k && <Check size={20} color="#fff" />}</span>
+            <span className="tiny bold">{b.name}</span>
+          </button>))}
+      </div>
       <div className="section-title">Kenyamanan</div>
       <div className="list">
         <Row icon={Type} title="Tulisan besar" sub="Semua tulisan & tombol jadi lebih besar"><Toggle on={s.bigText} onChange={v => set({ bigText: v })} /></Row>
         <Row icon={Volume2} title="Suara tombol" sub="Bunyi saat menekan & bayar" color="var(--info)" bg="var(--info-soft)"><Toggle on={s.sound} onChange={v => set({ sound: v })} /></Row>
         <Row icon={Vibrate} title="Getar" sub="Getaran halus saat menekan" color="#8E5BD8" bg="color-mix(in srgb, #8E5BD8 14%, var(--surface))"><Toggle on={s.haptics} onChange={v => set({ haptics: v })} /></Row>
+        <Row icon={Speech} title="Suara total & terima kasih" sub="HP menyebut total & kembalian setelah bayar" color="#C27C00" bg="var(--accent-soft)"><Toggle on={!!s.tts} onChange={v => { set({ tts: v }); if (v) speak('Total dua puluh ribu rupiah. Terima kasih.'); }} /></Row>
+        <Row icon={PartyPopper} title="Konfeti target tercapai" sub="Perayaan saat target harian tercapai" color="#D9488F" bg="color-mix(in srgb, #D9488F 14%, var(--surface))"><Toggle on={s.confetti !== false} onChange={v => { set({ confetti: v }); if (v) confetti(); }} /></Row>
+        <Row icon={Maximize} title="Layar penuh" sub="Sembunyikan bar atas, cocok untuk tablet kasir" color="var(--info)" bg="var(--info-soft)"><Toggle on={!!s.fullscreen} onChange={async v => { set({ fullscreen: v }); await setFullscreen(v); }} /></Row>
+        <Row icon={ScanLine} title="Tombol scan di kasir" sub={(s.scanBtn || 'auto') === 'auto' ? `Otomatis: ${s.bizType === 'laundry' ? 'disembunyikan untuk laundry' : 'tampil'}` : s.scanBtn === 'on' ? 'Selalu tampil' : 'Disembunyikan'} color="var(--muted)" bg="var(--bg2)"><Toggle on={scanVisible(s)} onChange={v => set({ scanBtn: v ? 'on' : 'off' })} /></Row>
         <Row icon={Keyboard} title="Pintasan keyboard" sub="F2 cari · F4 kalkulator · F7 scan · F8 manual · F9 bayar · F10 tahan" color="var(--primary)" bg="var(--primary-soft)"><Toggle on={s.shortcuts !== false} onChange={v => set({ shortcuts: v })} /></Row>
       </div>
     </Page>

@@ -24,6 +24,8 @@ import Onboarding from './screens/Onboarding.jsx';
 import Orders from './screens/Orders.jsx';
 import WebPrintHost from './components/WebPrint.jsx';
 import Shift from './screens/Shift.jsx';
+import { CustomerDisplay, Promos, Pickups, DeliveryRoute, LostCustomers, Insights, PriceList, Complaints } from './screens/Extras2.jsx';
+import { applyBrand, setFullscreen } from './lib/extras2.js';
 import { ExtrasHub, Vouchers, Loyalty, LaundryOpts, PayInfo, WaTemplates, Budgets, Bills, Payables, SalesCalendar, Birthdays, Broadcast, ImportCustomers, Todos, Activity, GlobalSearch, DailyRecap, StaleOrders } from './screens/Extras.jsx';
 
 const PAGES = {
@@ -32,7 +34,8 @@ const PAGES = {
   printer: Printer, security: Security, appearance: Appearance, backup: Backup, about: About, cashierSettings: CashierSettings,
   extras: ExtrasHub, vouchers: Vouchers, loyalty: Loyalty, laundryOpts: LaundryOpts, payInfo: PayInfo, waTemplates: WaTemplates,
   budgets: Budgets, bills: Bills, payables: Payables, calendar: SalesCalendar, birthdays: Birthdays, broadcast: Broadcast,
-  importCustomers: ImportCustomers, todos: Todos, activity: Activity, search: GlobalSearch, recap: DailyRecap, stale: StaleOrders
+  importCustomers: ImportCustomers, todos: Todos, activity: Activity, search: GlobalSearch, recap: DailyRecap, stale: StaleOrders,
+  display: CustomerDisplay, promos: Promos, pickups: Pickups, route: DeliveryRoute, lost: LostCustomers, insights: Insights, pricelist: PriceList, complaints: Complaints
 };
 const TABS = { home: Home, history: History, cashier: Cashier, finance: Finance, menu: Menu };
 
@@ -54,6 +57,9 @@ function useTheme() {
       StatusBar.setBackgroundColor?.({ color: dark ? '#0F1312' : '#F4F2ED' }).catch(() => {});
     }
   }, [dark, big]);
+  const brand = useStore(s => s.settings.brand);
+  useEffect(() => { applyBrand(brand, dark); }, [brand, dark]);
+  useEffect(() => { if (Capacitor.isNativePlatform() && useStore.getState().settings.fullscreen) setFullscreen(true); }, []);
   useEffect(() => { syncFx(); }, [sound, hap]);
 }
 

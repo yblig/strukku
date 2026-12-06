@@ -7,10 +7,10 @@ export function BarChart({ data, height = 150, color = 'var(--primary)', second 
   const today = data.length - 1;
   return (
     <div>
-      <div style={{ display: 'flex', alignItems: 'flex-end', gap: 8, height, padding: '0 2px' }}>
+      <div style={{ display: 'flex', alignItems: 'flex-end', gap: data.length > 8 ? 3 : 8, height, padding: '0 2px' }}>
         {data.map((d, i) => (
           <div key={d.from} style={{ flex: 1, display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'flex-end', height: '100%', gap: 4 }}>
-            <div className="tiny bold num" style={{ color: i === today ? 'var(--primary)' : 'var(--muted)', opacity: d.omzet ? 1 : 0, whiteSpace: 'nowrap' }}>{rpShort(d.omzet)}</div>
+            <div className="tiny bold num" style={{ color: i === today ? 'var(--primary)' : 'var(--muted)', opacity: d.omzet ? 1 : 0, whiteSpace: 'nowrap', fontSize: data.length > 8 ? '.6rem' : undefined }}>{rpShort(d.omzet)}</div>
             <div style={{ display: 'flex', alignItems: 'flex-end', gap: 3, width: '100%', justifyContent: 'center', flex: 1 }}>
               <motion.div initial={{ height: 0 }} animate={{ height: `${Math.max(3, (d.omzet / max) * 100)}%` }} transition={{ delay: i * 0.04, type: 'spring', damping: 18 }}
                 style={{ width: second ? '45%' : '70%', maxWidth: 30, borderRadius: 8, background: i === today ? `linear-gradient(180deg, var(--primary-2), ${color})` : 'color-mix(in srgb, var(--primary) 30%, var(--surface2))' }} />
@@ -20,8 +20,8 @@ export function BarChart({ data, height = 150, color = 'var(--primary)', second 
           </div>
         ))}
       </div>
-      <div style={{ display: 'flex', gap: 8, marginTop: 8, padding: '0 2px' }}>
-        {data.map((d, i) => <div key={d.from} className="tiny bold" style={{ flex: 1, textAlign: 'center', color: i === today ? 'var(--text)' : 'var(--muted)' }}>{i === today ? 'Hari ini' : HARI[new Date(d.from).getDay()].slice(0, 3)}</div>)}
+      <div style={{ display: 'flex', gap: data.length > 8 ? 3 : 8, marginTop: 8, padding: '0 2px' }}>
+        {data.map((d, i) => <div key={d.from} className="tiny bold" style={{ flex: 1, textAlign: 'center', color: i === today ? 'var(--text)' : 'var(--muted)' }}>{d.label ?? (i === today ? 'Hari ini' : HARI[new Date(d.from).getDay()].slice(0, 3))}</div>)}
       </div>
     </div>
   );

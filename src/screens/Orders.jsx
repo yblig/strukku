@@ -11,6 +11,8 @@ import { paidOf, PayDebtSheet } from './Sales.jsx';
 import { openWa } from './Customers.jsx';
 import { dueLabel } from './Cashier.jsx';
 import { RackSheet, useStaleOrders } from './Extras.jsx';
+import { countdown, laundryToday } from './Extras2.jsx';
+import { Scale } from 'lucide-react';
 import { waReady } from '../lib/extras.js';
 import { Home as HomeIcon, Archive, Camera, Zap } from 'lucide-react';
 
@@ -79,7 +81,7 @@ function OrderCard({ sale, actions }) {
       </div> : null}
       {sale.note && <div className="tiny muted mt8">📝 {sale.note}</div>}
       {sale.work !== 'done' && sale.due ? (
-        <div className="row small bold mt8" style={{ gap: 6, color: late ? 'var(--expense)' : today ? '#C27C00' : 'var(--info)' }}><CalendarClock size={16} />{late ? 'Terlambat · ' : ''}Selesai {dueLabel(sale.due)}</div>
+        <div className="row small bold mt8" style={{ gap: 6, color: late ? 'var(--expense)' : today ? '#C27C00' : 'var(--info)' }}><CalendarClock size={16} />{late ? 'Terlambat · ' : ''}Selesai {dueLabel(sale.due)} <span style={{ fontWeight: 700, opacity: 0.8 }}>({countdown(sale.due)})</span></div>
       ) : sale.work === 'done' ? <div className="tiny muted mt8">Diambil {sale.doneAt ? fmtDateTime(sale.doneAt) : ''}</div> : null}
       {sale.work !== 'done' && (
         <div className="row gap8 mt12">
@@ -107,11 +109,13 @@ export default function Orders() {
   }, [all, tab, q]);
   const laundry = s.bizType === 'laundry';
   const stale = useStaleOrders();
+  const lt = laundry ? laundryToday(sales) : null;
   return (
     <Page title={laundry ? 'Cucian' : 'Pesanan Berjalan'} sub={`${counts.process} diproses · ${counts.ready} siap diambil`}>
       {stale.length > 0 && <button className="card row" style={{ width: '100%', textAlign: 'left', background: 'var(--expense-soft)', boxShadow: 'none', marginBottom: 12, gap: 12 }} onClick={() => nav.push('stale')}>
         <Archive size={24} color="var(--expense)" /><div className="grow"><div className="bold">{stale.length} {laundry ? 'cucian' : 'pesanan'} menumpuk</div><div className="tiny muted">Siap lebih dari {s.staleDays} hari, ingatkan pelanggan</div></div>
       </button>}
+      {lt && lt.nota > 0 && <div className="row small bold muted" style={{ gap: 8, marginBottom: 10 }}><Scale size={16} /> Masuk hari ini: {String(lt.kg).replace('.', ',')} kg · {lt.pcs} potong · {lt.nota} nota</div>}
       <Seg value={tab} onChange={setTab} options={[{ value: 'process', label: `Diproses${counts.process ? ` (${counts.process})` : ''}` }, { value: 'ready', label: `Siap${counts.ready ? ` (${counts.ready})` : ''}` }, { value: 'done', label: 'Diambil' }]} />
       <div className="search mt12"><Search size={20} /><input className="input" value={q} onChange={e => setQ(e.target.value)} placeholder="Cari nama pelanggan atau no. nota…" /></div>
       <div className="col gap12 mt12" style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(320px, 1fr))' }}>

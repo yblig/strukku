@@ -13,7 +13,9 @@ export function pickCustomer(c) {
   const st = useStore.getState(); const cart = st.cart;
   if (!c) { st.setCart({ customer: '', customerId: null, phone: '', address: '' }); return; }
   st.setCart({ customer: c.name, customerId: c.id, phone: c.phone || '', address: c.address || '' });
+  const gd = c.group ? Number(st.settings.groupDisc?.[c.group]) || 0 : 0;
   if (c.discPct && !cart.discVal) { st.setCart({ discType: 'pct', discVal: c.discPct }); toast(`${c.name} · diskon langganan ${c.discPct}% dipakai`); }
+  else if (gd && !cart.discVal) { st.setCart({ discType: 'pct', discVal: gd }); toast(`${c.name} · diskon grup ${c.group} ${gd}% dipakai`); }
   else toast(`Pelanggan: ${c.name}`);
 }
 

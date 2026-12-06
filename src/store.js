@@ -64,7 +64,9 @@ export const DEFAULT_SETTINGS = {
   waReadyTpl: '', waNotaTpl: '', ownerPhone: '',
   custGroups: ['Member', 'Langganan', 'Hotel / Kos', 'Kantor'],
   budgets: {},
-  shortcuts: true
+  shortcuts: true,
+  // ---- v1.5 ----
+  brand: 'green', tts: false, confetti: true, fullscreen: false, compactReceipt: false, scanBtn: 'auto', groupDisc: {}, lostDays: 30
 };
 
 export const WA_DEFAULTS = {
@@ -212,11 +214,27 @@ const blank = () => ({
   shifts: [],
   shift: null,
   queue: { day: 0, n: 0 },
-  vouchers: [], payables: [], bills: [], todos: [], activity: [], deposits: [],
+  vouchers: [], payables: [], bills: [], todos: [], activity: [], deposits: [], promos: [], pickups: [], complaints: [],
   cart: emptyCart()
 });
 
-const EXTRA_KEYS = ['vouchers', 'payables', 'bills', 'todos', 'activity', 'deposits'];
+const EXTRA_KEYS = ['vouchers', 'payables', 'bills', 'todos', 'activity', 'deposits', 'promos', 'pickups', 'complaints'];
+
+// promo otomatis: { name, type: 'pct'|'rp', value, days: [0..6], from: jam, to: jam, min, active }
+export function activePromo(st, subtotal, now = Date.now()) {
+  const d = new Date(now); const day = d.getDay(); const h = d.getHours() + d.getMinutes() / 60;
+  let best = null;
+  for (const p of st.promos || []) {
+    if (p.active === false) continue;
+    if (p.days?.length && !p.days.includes(day)) continue;
+    const from = Number(p.from ?? 0), to = Number(p.to ?? 24);
+    if (!(from <= to ? h >= from && h < to : h >= from || h < to)) continue;
+    if (p.min && subtotal < p.min) continue;
+    const amt = p.type === 'pct' ? Math.round(subtotal * p.value / 100) : Number(p.value) || 0;
+    if (!best || amt > best.amt) best = { p, amt };
+  }
+  return best;
+}
 
 // voucher: { code, type: 'pct'|'rp', value, min, until, maxUses, used, active }
 export function checkVoucher(st, code, subtotal) {
@@ -251,7 +269,9 @@ export function calcCart(cart, s) {
   const pointsUsed = Math.min(maxPts, Math.max(0, Math.floor(Number(cart.pointsUsed) || 0)));
   const pDisc = Math.min(subtotal - discount - vDisc, pointsUsed * (Number(s.pointValue) || 0));
   const express = cart.express ? Math.round(subtotal * (Number(s.expressPct) || 0) / 100) : 0;
-  const after = subtotal - discount - vDisc - pDisc + express;
+  const ap = cart.noPromo ? null : activePromo(st, subtotal);
+  const promoDisc = ap ? Math.min(ap.amt, subtotal - discount - vDisc - pDisc) : 0;
+  const after = subtotal - discount - vDisc - pDisc - promoDisc + express;
   const service = Math.round(after * (Number(s.servicePct) || 0) / 100);
   const tax = Math.round((after + service) * (Number(s.taxPct) || 0) / 100);
   const extra = Math.max(0, Number(cart.extra) || 0);
@@ -260,8 +280,8 @@ export function calcCart(cart, s) {
   const total = r ? Math.round(raw / r) * r : raw;
   const roundAdj = total - raw;
   const cost = Math.round(lines.reduce((a, l) => a + (l.cost || 0) * l.qty, 0));
-  const saved = Math.round(lines.reduce((a, l) => a + (l.basePrice - l.price) * l.qty + (l.disc || 0), 0) + discount);
-  return { lines, subtotal, qty, discount, service, tax, extra, roundAdj, total, cost, saved, vDisc, voucherErr: cart.voucher && !vc.ok ? vc.err : '', voucher: vc.ok ? vc.v : null, pointsUsed: pDisc ? pointsUsed : 0, pDisc, express, maxPts };
+  const saved = Math.round(lines.reduce((a, l) => a + (l.basePrice - l.price) * l.qty + (l.disc || 0), 0) + discount + vDisc + pDisc + promoDisc);
+  return { lines, subtotal, qty, discount, service, tax, extra, roundAdj, total, cost, saved, vDisc, voucherErr: cart.voucher && !vc.ok ? vc.err : '', voucher: vc.ok ? vc.v : null, pointsUsed: pDisc ? pointsUsed : 0, pDisc, express, maxPts, promo: promoDisc ? ap.p : null, promoDisc };
 }
 
 function logPush(log, entries) {
@@ -465,7 +485,7 @@ export const useStore = create((set, get) => ({
       customer: st.cart.customer || '', customerId: st.cart.customerId || null, note: st.cart.note || '',
       cashier: s.cashier || '', phone: st.cart.phone || '', address: st.cart.address || '',
       due: st.cart.due || null, work: st.cart.due ? 'process' : null,
-      voucher: c.voucher ? c.voucher.code : '', vDisc: c.vDisc, pointsUsed: c.pointsUsed, pDisc: c.pDisc, express: c.express,
+      voucher: c.voucher ? c.voucher.code : '', vDisc: c.vDisc, promo: c.promo ? c.promo.name : '', promoDisc: c.promoDisc, pointsUsed: c.pointsUsed, pDisc: c.pDisc, express: c.express,
       pcs: Number(st.cart.pcs) || 0, parfum: st.cart.parfum || '', delivery: !!st.cart.delivery, photos: st.cart.photos || [], rack: ''
     };
     sale.items = sale.items.map((it, i) => ({ ...it, note: c.lines[i].note || '', charge: c.lines[i].charge, minQty: c.lines[i].minApplied ? c.lines[i].minQty : 0 }));
@@ -573,6 +593,16 @@ export const useStore = create((set, get) => ({
     get().logAct('kasir', `Tutup kasir${done.cashier ? ' (' + done.cashier + ')' : ''} · selisih Rp${done.diff.toLocaleString('id-ID')}`);
     return done;
   },
+
+  // ---------- fitur v1.5 ----------
+  savePromo(p) { set(st => { const ex = st.promos.some(x => x.id === p.id); return { promos: ex ? st.promos.map(x => (x.id === p.id ? { ...x, ...p } : x)) : [...st.promos, { id: uid(), active: true, ...p }] }; }); },
+  deletePromo(id) { set(st => ({ promos: st.promos.filter(p => p.id !== id) })); },
+  savePickup(p) { set(st => { const ex = st.pickups.some(x => x.id === p.id); return { pickups: ex ? st.pickups.map(x => (x.id === p.id ? { ...x, ...p } : x)) : [...st.pickups, { id: uid(), done: {}, ...p }] }; }); },
+  deletePickup(id) { set(st => ({ pickups: st.pickups.filter(p => p.id !== id) })); },
+  markPickup(id) { const k = new Date().toDateString(); set(st => ({ pickups: st.pickups.map(p => (p.id === id ? { ...p, done: { ...(p.done || {}), [k]: Date.now() } } : p)) })); },
+  saveComplaint(c) { set(st => { const ex = st.complaints.some(x => x.id === c.id); return { complaints: ex ? st.complaints.map(x => (x.id === c.id ? { ...x, ...c } : x)) : [{ id: uid(), date: Date.now(), status: 'open', ...c }, ...st.complaints] }; }); },
+  deleteComplaint(id) { set(st => ({ complaints: st.complaints.filter(c => c.id !== id) })); },
+  rateSale(id, rating) { set(st => ({ sales: st.sales.map(x => (x.id === id ? { ...x, rating, ratedAt: Date.now() } : x)) })); },
 
   // ---------- fitur tambahan ----------
   logAct(type, text) { set(st => ({ activity: [{ id: uid(), type, text, date: Date.now(), who: st.settings.cashier || '' }, ...(st.activity || [])].slice(0, 500) })); },
