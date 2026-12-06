@@ -149,3 +149,12 @@ Produk & aplikasi
 105. Hitung mundur estimasi selesai
 106. Layar penuh untuk tablet kasir
 Tombol scan otomatis disembunyikan di mode laundry (bisa dinyalakan di Tampilan & Suara).
+
+## v1.6 — Aplikasi Kasir & Owner + sinkron
+- Dua APK dari satu kode (VITE_ROLE): StrukKu Kasir (com.yblig.strukku) & StrukKu Owner (com.yblig.strukku.owner).
+- Kasir: kasir, cucian, pelanggan, nota hari ini. Tanpa keuangan, laporan, arsip lama.
+- Owner: beranda ringkas, arsip semua nota, laporan (tombol tengah), keuangan, analisis, ubah harga/produk. Tanpa kasir.
+- Web: peran dipilih di Menu → Sinkron Kasir & Owner (Lengkap / Kasir / Owner).
+- Sinkron: /api/sync (Vercel Function) + Vercel Blob privat stores/<kode>/db.json. Rekaman per id, last-write-wins,
+  tombstone untuk hapus, ETag ifMatch untuk penulisan bersamaan. Kode sambung = kode toko 8 + kunci 16 (QR).
+- Otomatis tiap 10 menit, saat dibuka/ditutup (jeda min 3 menit kasir, 1 menit owner) supaya kuota gratis cukup.

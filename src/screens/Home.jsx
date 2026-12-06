@@ -196,8 +196,8 @@ export default function Home() {
 
           <Reminders />
 
-          <div className="section-title">Penjualan 7 hari</div>
-          <div className="card"><BarChart data={series} /></div>
+          {role !== 'kasir' && <><div className="section-title">Penjualan 7 hari</div>
+          <div className="card"><BarChart data={series} /></div></>}
 
           <div className="section-title">Transaksi terakhir {recent.length > 0 && <button onClick={() => nav.tab('history')}>Lihat semua</button>}</div>
           {recent.length === 0 ? (

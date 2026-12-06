@@ -176,6 +176,11 @@ export function startAutoSync() {
   setInterval(tick, INTERVAL[role()] || INTERVAL.full);
   // hitung perubahan tertunda untuk indikator
   let t = 0; useStore.subscribe(() => { clearTimeout(t); t = setTimeout(() => { if (linked()) useSync.setState({ pending: diff().n }); }, 800); });
-  document.addEventListener('visibilitychange', () => { if (!linked()) return; if (document.hidden) { if (diff().n) syncNow({ quiet: true }); } else syncNow({ quiet: true }); });
+  // jeda minimal supaya kuota gratis Vercel Blob (2.000 tulis & 10.000 baca per bulan) awet
+  const soon = () => Date.now() - (useSync.getState().last || 0) < (role() === 'owner' ? 60e3 : 3 * 60e3);
+  document.addEventListener('visibilitychange', () => {
+    if (!linked() || soon()) return;
+    if (document.hidden) { if (diff().n) syncNow({ quiet: true }); } else syncNow({ quiet: true });
+  });
   window.addEventListener('online', () => linked() && syncNow({ quiet: true }));
 }
