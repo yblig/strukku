@@ -1,4 +1,4 @@
-import { Keyboard, Speech, PartyPopper, Maximize, ScanLine, Check } from 'lucide-react';
+import { ReceiptText, Keyboard, Speech, PartyPopper, Maximize, ScanLine, Check } from 'lucide-react';
 import { BRANDS, speak, confetti, setFullscreen } from '../lib/extras2.js';
 import { scanVisible } from './Cashier.jsx';
 import { useState } from 'react';
@@ -76,6 +76,7 @@ export function Security() {
   const areas = [
     ['finance', Wallet, 'Keuangan & pengeluaran', 'Halaman Keuangan, angka pengeluaran & laba di Beranda'],
     ['reports', BarChart3, 'Laporan & laba rugi', 'Halaman Laporan'],
+    ['history', ReceiptText, 'Arsip nota (Riwayat)', 'Hanya owner yang bisa buka semua nota lama'],
     ['void', Ban, 'Batalkan transaksi', 'Mencegah karyawan menghapus penjualan'],
     ['settings', Settings, 'Pengaturan toko', 'Tampilan struk, pajak, cadangan data'],
     ['app', DoorOpen, 'Saat membuka aplikasi', 'Minta PIN setiap kali aplikasi dibuka']

@@ -61,7 +61,9 @@ export default function Home() {
   const workReady = work.filter(x => x.work === 'ready').length;
   const workLate = work.filter(x => x.work === 'process' && x.due && x.due < Date.now()).length;
   const debtTotal = debts.reduce((a, x) => a + x.total - (x.payments || []).reduce((b, p) => b + p.amount, 0), 0);
-  const recent = st.sales.slice(0, 5);
+  // arsip dikunci: karyawan hanya lihat transaksi hari ini di Beranda
+  const archLocked = st.settings.pin && st.settings.lock?.history;
+  const recent = (archLocked ? st.sales.filter(x => x.date >= new Date().setHours(0, 0, 0, 0)) : st.sales).slice(0, 5);
   const [pick, setPick] = useState(false);
   const [newName, setNewName] = useState('');
   const names = [...new Set([s.cashier, ...(s.cashiers || [])].filter(Boolean))];

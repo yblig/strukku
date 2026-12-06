@@ -243,17 +243,27 @@ function useCartActions(onDone) {
     onDone?.(); nav.push('payment');
   };
   const clear = async () => { if (await confirmDialog({ title: 'Kosongkan pesanan?', message: 'Semua barang di pesanan ini akan dihapus.', ok: 'Kosongkan', danger: true })) { useStore.getState().clearCart(); fx('remove'); onDone?.(); } };
-  return { hold, pay, clear };
+  // laundry: terima cucian & cetak nota dulu, bayarnya nanti saat diambil
+  const later = async () => {
+    const st = useStore.getState(); const c = calcCart(st.cart, st.settings); if (!c.lines.length) return;
+    if (!(await confirmDialog({ title: 'Simpan nota, bayar nanti?', message: `Total ${rp(c.total)} dicatat belum dibayar. Nota tercetak dengan tulisan BELUM LUNAS.`, ok: 'Simpan & Cetak' }))) return;
+    const sale = st.checkout({ method: 'cash', paid: 0, debt: true });
+    fx('success'); onDone?.(); nav.push('done', { saleId: sale.id, print: true });
+  };
+  return { hold, pay, clear, later };
 }
 
 function CartFooter({ onDone }) {
   const cart = useStore(s => s.cart); const s = useStore(st => st.settings);
   const c = calcCart(cart, s);
-  const { hold, pay } = useCartActions(onDone);
+  const { hold, pay, later } = useCartActions(onDone);
   return (
-    <div className="row gap12">
-      <button className="btn outline" style={{ width: 64, padding: 0 }} onClick={hold} aria-label="Tahan pesanan"><PauseCircle size={24} /></button>
-      <button className="btn primary lg grow" disabled={!c.lines.length} onClick={pay}>Bayar {rp(c.total)} <ChevronRight size={20} /></button>
+    <div className="col gap8">
+      {s.trackOrders && <button className="btn accent block" disabled={!c.lines.length} onClick={later}><StickyNote size={19} /> Simpan Nota · Bayar Nanti</button>}
+      <div className="row gap12">
+        <button className="btn outline" style={{ width: 64, padding: 0 }} onClick={hold} aria-label="Tahan pesanan"><PauseCircle size={24} /></button>
+        <button className="btn primary lg grow" disabled={!c.lines.length} onClick={pay}>{s.trackOrders ? 'Bayar Sekarang' : 'Bayar'} {rp(c.total)} <ChevronRight size={20} /></button>
+      </div>
     </div>
   );
 }

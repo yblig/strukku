@@ -73,7 +73,8 @@ export function DialogHost() {
   const close = v => { fx(v ? 'tap' : 'tap'); useUI.getState().closeDialog(v); };
   useBack(() => close(false), !!d);
   const Icon = d?.icon || (d?.danger ? AlertTriangle : Info);
-  return (
+  // portal ke body supaya selalu di atas panel (sheet) yang juga portal
+  return createPortal(
     <AnimatePresence>
       {d && (
         <>
@@ -91,7 +92,8 @@ export function DialogHost() {
           </div>
         </>
       )}
-    </AnimatePresence>
+    </AnimatePresence>,
+    document.body
   );
 }
 

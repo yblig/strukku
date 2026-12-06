@@ -3,7 +3,8 @@ import { RatingRow } from './Extras2.jsx';
 import { speakSale, confetti } from '../lib/extras2.js';
 import { waNota } from '../lib/extras.js';
 import { openWa } from './Customers.jsx';
-import { Archive } from 'lucide-react';
+import { Archive, User, Check } from 'lucide-react';
+import { CustomerPicker } from '../components/CustomerPicker.jsx';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { motion } from 'framer-motion';
 import { Banknote, QrCode, Landmark, Smartphone, HandCoins, Printer, Share2, ShoppingBag, Search, Ban, CheckCircle2, X, Loader2, ChevronRight } from 'lucide-react';
@@ -171,7 +172,7 @@ export function SaleDetail({ id }) {
   const sale = useStore(s => s.sales.find(x => x.id === id));
   const s = useStore(st => st.settings); const logo = useStore(st => st.logo);
   const [payOpen, setPayOpen] = useState(false);
-  const [labelOpen, setLabelOpen] = useState(false); const [rackOpen, setRackOpen] = useState(false);
+  const [labelOpen, setLabelOpen] = useState(false); const [rackOpen, setRackOpen] = useState(false); const [custOpen, setCustOpen] = useState(false);
   const actions = useWorkActions();
   if (!sale) return <Page title="Transaksi"><Empty title="Transaksi tidak ditemukan" /></Page>;
   const blocks = buildSaleReceipt(sale, s, { hasLogo: !!logo });
@@ -190,6 +191,12 @@ export function SaleDetail({ id }) {
           <PrintBtn sale={sale} copy="SALINAN / CETAK ULANG" label="Cetak ulang" className={'btn grow ' + (sale.status === 'debt' ? 'soft' : 'primary')} />
         </div>
       )}>
+      {sale.status !== 'void' && <button className="card row" style={{ width: '100%', textAlign: 'left', gap: 12, marginBottom: 12 }} onClick={() => setCustOpen(true)}>
+        <div className="ic" style={{ width: 42, height: 42, borderRadius: 14, display: 'grid', placeItems: 'center', background: 'var(--primary-soft)', color: 'var(--primary)', flex: 'none' }}><User size={20} /></div>
+        <div className="grow" style={{ minWidth: 0 }}><div className="bold ellipsis">{sale.customer || 'Tanpa nama'}</div><div className="tiny muted ellipsis">{[sale.phone, sale.address].filter(Boolean).join(' · ') || 'Ketuk untuk isi nama, no. HP, alamat'}</div></div>
+        <span className="small bold prim">Ubah</span>
+      </button>}
+      <SaleCustomerSheet sale={custOpen ? sale : null} onClose={() => setCustOpen(false)} />
       <div className="card row" style={{ justifyContent: 'space-between' }}>
         <div><div className="tiny bold muted">Total</div><div className="bold num" style={{ fontSize: '1.4rem' }}>{rp(sale.total)}</div></div>
         <div className="col" style={{ alignItems: 'flex-end', gap: 6 }}><StatusTag sale={sale} /><span className="small muted">{methodName(sale.method)}</span></div>
@@ -359,5 +366,24 @@ export function History() {
         {canBt && <ActionBtn icon={Printer} label="Cetak ulang" disabled={!chosen.length} onClick={reprint} />}
       </ActionBar>
     </div>
+  );
+}
+
+// Ubah nama / no. HP / alamat pelanggan di nota yang sudah dibuat
+function SaleCustomerSheet({ sale, onClose }) {
+  const [f, setF] = useState(null); const [pick, setPick] = useState(false);
+  useEffect(() => { if (sale) setF({ customer: sale.customer || '', phone: sale.phone || '', address: sale.address || '', customerId: sale.customerId || null }); }, [sale?.id]);
+  const save = () => { useStore.getState().updateSaleCustomer(sale.id, f); fx('success'); toast('Data pelanggan di nota diubah. Cetak ulang kalau perlu.'); onClose(); };
+  return (
+    <Sheet open={!!sale} onClose={onClose} title="Data pelanggan di nota" footer={<button className="btn primary block lg" onClick={save}><Check size={20} /> Simpan</button>}>
+      {f && <>
+        <button className="btn soft block sm" style={{ marginBottom: 12 }} onClick={() => setPick(true)}><User size={18} /> Pilih dari daftar pelanggan</button>
+        <Field label="Nama pelanggan"><input className="input" value={f.customer} onChange={e => setF({ ...f, customer: e.target.value, customerId: null })} placeholder="Boleh kosong" /></Field>
+        <Field label="No. HP / WA"><input className="input" inputMode="tel" value={f.phone} onChange={e => setF({ ...f, phone: e.target.value })} placeholder="08xxxxxxxxxx" /></Field>
+        <Field label="Alamat"><input className="input" value={f.address} onChange={e => setF({ ...f, address: e.target.value })} placeholder="Untuk antar jemput" /></Field>
+        {f.customerId && <div className="tiny muted">Tersambung ke data pelanggan tersimpan. Ubah data lengkapnya di Menu → Pelanggan.</div>}
+        <CustomerPicker open={pick} onClose={() => setPick(false)} onPick={c => c && setF({ customer: c.name, phone: c.phone || '', address: c.address || '', customerId: c.id })} />
+      </>}
+    </Sheet>
   );
 }

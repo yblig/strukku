@@ -9,7 +9,7 @@ import {
   Monitor, LineChart, BadgePercent, ListOrdered, UserX, MessageSquareWarning
 } from 'lucide-react';
 import { useStore, EXPENSE_CATS, WA_DEFAULTS, fillTpl, fmtQty, calcCart } from '../store.js';
-import { nav, toast, confirmDialog } from '../ui.js';
+import { nav, toast, confirmDialog, useUI } from '../ui.js';
 import { rp, fmtDate, fmtDateTime, fmtTime, relDay, startOfDay, toDateInput, fromDateInput, BULAN, HARI } from '../lib/format.js';
 import { fx } from '../lib/fx.js';
 import { Page, Sheet, Field, MoneyInput, NumInput, Toggle, Seg, Empty } from '../components/ui.jsx';
@@ -611,6 +611,8 @@ export function Activity() {
 // ======================================================================
 export function GlobalSearch() {
   const st = useStore();
+  const ui = useUI();
+  const archLocked = st.settings.pin && st.settings.lock?.history && !(ui.unlocked && Date.now() - ui.unlockedAt < 10 * 60 * 1000);
   const [q, setQ] = useState('');
   const t = q.trim().toLowerCase();
   const res = useMemo(() => {
@@ -632,7 +634,8 @@ export function GlobalSearch() {
       {!res && <div className="muted small mt16" style={{ textAlign: 'center' }}>Ketik minimal 2 huruf</div>}
       {none && <Empty title={`Tidak ada hasil untuk “${q}”`} />}
       {res?.customers.length > 0 && <><H>Pelanggan</H><div className="list">{res.customers.map(c => <Item key={c.id} icon={Users} color="#1FA3B5" title={c.name} sub={[c.phone, c.group].filter(Boolean).join(' · ') || 'Pelanggan'} onClick={() => nav.push('customer', { id: c.id })} />)}</div></>}
-      {res?.sales.length > 0 && <><H>Transaksi</H><div className="list">{res.sales.map(x => <Item key={x.id} icon={Receipt} color="var(--primary)" title={`${x.no}${x.customer ? ' · ' + x.customer : ''}`} sub={`${fmtDateTime(x.date)} · ${rp(x.total)}${x.status === 'void' ? ' · batal' : ''}`} onClick={() => nav.push('sale', { id: x.id })} />)}</div></>}
+      {res?.sales.length > 0 && archLocked && <><H>Transaksi</H><button className="btn soft block" onClick={async () => { if (await useUI.getState().requirePin('history', 'Buka arsip nota')) setQ(q + ' '); }}>🔒 {res.sales.length} nota ditemukan · buka dengan PIN owner</button></>}
+      {res?.sales.length > 0 && !archLocked && <><H>Transaksi</H><div className="list">{res.sales.map(x => <Item key={x.id} icon={Receipt} color="var(--primary)" title={`${x.no}${x.customer ? ' · ' + x.customer : ''}`} sub={`${fmtDateTime(x.date)} · ${rp(x.total)}${x.status === 'void' ? ' · batal' : ''}`} onClick={() => nav.push('sale', { id: x.id })} />)}</div></>}
       {res?.products.length > 0 && <><H>Produk</H><div className="list">{res.products.map(p => <Item key={p.id} icon={Package} color="var(--info)" title={`${p.emoji ? p.emoji + ' ' : ''}${p.name}`} sub={`${rp(p.price)}${p.stock != null ? ' · stok ' + fmtQty(p.stock, p.unit) : ''}`} onClick={() => nav.push('products', { q: p.name })} />)}</div></>}
       {res?.finance.length > 0 && <><H>Catatan keuangan</H><div className="list">{res.finance.map(f => <div key={f.id} className="li"><div className="ic" style={{ background: f.type === 'out' ? 'var(--expense-soft)' : 'var(--income-soft)', color: f.type === 'out' ? 'var(--expense)' : 'var(--income)' }}><Wallet size={20} /></div><div className="grow"><div className="t">{f.note}</div><div className="s">{fmtDateTime(f.date)}</div></div><span className={'bold num ' + (f.type === 'out' ? 'red' : 'green')}>{rp(f.amount)}</span></div>)}</div></>}
     </Page>

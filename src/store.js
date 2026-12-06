@@ -40,7 +40,7 @@ export const DEFAULT_SETTINGS = {
   pin: null,
   pinQ: '',
   pinA: null,
-  lock: { finance: true, reports: true, settings: false, void: true, app: false },
+  lock: { finance: true, reports: true, settings: false, void: true, app: false, history: true },
   onboarded: false,
   quickCash: [10000, 20000, 50000, 100000],
   bizType: 'food',
@@ -66,6 +66,7 @@ export const DEFAULT_SETTINGS = {
   budgets: {},
   shortcuts: true,
   // ---- v1.5 ----
+  numFormat: 'date', numDigits: 4,
   brand: 'green', tts: false, confetti: true, fullscreen: false, compactReceipt: false, scanBtn: 'auto', groupDisc: {}, lostDays: 30
 };
 
@@ -305,7 +306,12 @@ export function shiftSummary(st, sh) {
   return { depositIn, count: sales.length, omzet: sales.reduce((a, x) => a + x.total, 0), cashSales, nonCash, cashDebtPaid, otherIn, out, debtNew, expected };
 }
 
-function receiptNo(s, n, ts) {
+export function receiptNo(s, n, ts = Date.now()) {
+  if (s.numFormat === 'plain') {
+    // nomor polos: 0101 atau LDR-0101, berlanjut terus (tidak mulai dari 1 tiap hari)
+    const num = String(n).padStart(Number(s.numDigits) || 4, '0');
+    return s.prefix ? `${s.prefix.toUpperCase()}-${num}` : num;
+  }
   const d = new Date(ts);
   const ymd = String(d.getFullYear()).slice(2) + String(d.getMonth() + 1).padStart(2, '0') + String(d.getDate()).padStart(2, '0');
   return `${(s.prefix || 'INV').toUpperCase()}-${ymd}-${String(n).padStart(4, '0')}`;
@@ -594,6 +600,21 @@ export const useStore = create((set, get) => ({
     return done;
   },
 
+  // ubah data pelanggan di transaksi yang sudah tersimpan (misal nota dibuat tanpa nama)
+  updateSaleCustomer(id, d) {
+    const st = get(); const sale = st.sales.find(x => x.id === id); if (!sale) return;
+    let customers = st.customers; let customerId = d.customerId ?? null;
+    const name = String(d.customer || '').trim();
+    if (!customerId && name) {
+      const ex = customers.find(c => c.name.toLowerCase() === name.toLowerCase());
+      if (ex) customerId = ex.id;
+      else if (st.settings.trackOrders || d.phone) { customerId = uid(); customers = [...customers, { id: customerId, name, phone: d.phone || '', address: d.address || '', note: '', created: Date.now() }]; }
+    }
+    set({ customers, sales: st.sales.map(x => (x.id === id ? { ...x, customer: name, customerId, phone: d.phone || '', address: d.address || '' } : x)) });
+    get().logAct('nota', `Data pelanggan nota ${sale.no} diubah${sale.customer && sale.customer !== name ? `: ${sale.customer} → ${name || 'tanpa nama'}` : name ? ` jadi ${name}` : ''}`);
+  },
+  // nomor nota berikutnya bisa diatur (misal lanjut dari nota kertas: 101)
+  setNextNo(n) { const v = Math.max(1, Math.floor(Number(n) || 1)); set({ counter: v - 1 }); get().logAct('nota', `Nomor nota berikutnya diatur ke ${receiptNo(get().settings, v)}`); },
   // ---------- fitur v1.5 ----------
   savePromo(p) { set(st => { const ex = st.promos.some(x => x.id === p.id); return { promos: ex ? st.promos.map(x => (x.id === p.id ? { ...x, ...p } : x)) : [...st.promos, { id: uid(), active: true, ...p }] }; }); },
   deletePromo(id) { set(st => ({ promos: st.promos.filter(p => p.id !== id) })); },

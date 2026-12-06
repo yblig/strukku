@@ -51,6 +51,11 @@ export const nav = {
   push: (n, p) => useUI.getState().push(n, p),
   pop: () => useUI.getState().pop(),
   replace: (n, p) => useUI.getState().replace(n, p),
-  tab: t => useUI.getState().setTab(t),
+  tab: async t => {
+    // arsip nota & keuangan bisa dikunci PIN owner
+    if (t === 'history' && !(await useUI.getState().requirePin('history', 'Buka arsip nota'))) return;
+    if (t === 'finance' && !(await useUI.getState().requirePin('finance', 'Buka Keuangan'))) return;
+    useUI.getState().setTab(t);
+  },
   root: () => useUI.getState().popToRoot()
 };

@@ -1,9 +1,10 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { ImagePlus, Trash2, Printer, Loader2, Eye } from 'lucide-react';
 import { useStore } from '../store.js';
-import { toast, nav } from '../ui.js';
+import { toast, nav, confirmDialog } from '../ui.js';
 import { fx } from '../lib/fx.js';
 import { buildSaleReceipt, buildTestReceipt, isTableStyle } from '../lib/receipt.js';
+import { receiptNo } from '../store.js';
 import { printBlocks, usePrinter } from '../lib/printer.js';
 import { pickFile, readDataUrl, resizeImage } from '../lib/share.js';
 import { Page, Field, Toggle, Seg, ReceiptPaper, Sheet } from '../components/ui.jsx';
@@ -109,7 +110,7 @@ export default function ReceiptSettings() {
         <Row title="Tampilkan nama pelanggan"><Toggle on={s.showCustomer} onChange={v => set({ showCustomer: v })} /></Row>
         <Row title="Nomor antrian" sub="Nomor besar 001, 002… di struk, mulai dari 1 setiap hari"><Toggle on={!!s.queueNo} onChange={v => set({ queueNo: v })} /></Row>
         <Row title="Tulisan “Anda hemat Rp…”" sub="Muncul jika ada diskon atau harga grosir"><Toggle on={s.showSaved !== false} onChange={v => set({ showSaved: v })} /></Row>
-        <Field label="Awalan nomor struk" hint={`Contoh nomor: ${(s.prefix || 'INV').toUpperCase()}-261126-0001`}><input className="input" maxLength={6} value={s.prefix} onChange={e => set({ prefix: e.target.value.replace(/[^a-zA-Z0-9]/g, '').toUpperCase() })} /></Field>
+        <NotaNumber />
         <Field label="Jumlah salinan setiap cetak"><Seg value={s.copies} onChange={v => set({ copies: v })} options={[{ value: 1, label: '1' }, { value: 2, label: '2' }, { value: 3, label: '3' }]} /></Field>
         <Field label="Jarak kosong setelah struk"><Seg value={s.feedLines} onChange={v => set({ feedLines: v })} options={[{ value: 2, label: 'Pendek' }, { value: 3, label: 'Sedang' }, { value: 5, label: 'Panjang' }]} /></Field>
         {s.paper === 80 && <Row title="Potong kertas otomatis" sub="Untuk printer yang punya pisau (auto-cutter)"><Toggle on={s.autoCut} onChange={v => set({ autoCut: v })} /></Row>}
@@ -120,5 +121,35 @@ export default function ReceiptSettings() {
         <div style={{ background: 'var(--bg2)', borderRadius: 20, padding: '18px 14px' }}><ReceiptPaper blocks={blocks} /></div>
       </Sheet>
     </Page>
+  );
+}
+
+// Nomor nota: bentuk nomor + nomor berikutnya bisa diubah. Nomor berlanjut terus.
+function NotaNumber() {
+  const s = useStore(st => st.settings); const set = useStore(st => st.setSettings); const counter = useStore(st => st.counter);
+  const sales = useStore(st => st.sales);
+  const [next, setNext] = useState(String(counter + 1));
+  useEffect(() => { setNext(String(counter + 1)); }, [counter]);
+  const n = Number(next) || 0;
+  const preview = receiptNo(s, n || counter + 1);
+  const dup = n && sales.some(x => x.no === receiptNo(s, n, x.date));
+  return (
+    <div className="card flat" style={{ marginBottom: 12 }}>
+      <div className="bold">Nomor nota</div>
+      <div className="tiny muted" style={{ marginBottom: 10 }}>Nomor berlanjut terus, tidak mulai dari 1 setiap hari. Misal hari ini sampai 100, besok lanjut 101.</div>
+      <Field label="Bentuk nomor"><Seg value={s.numFormat || 'date'} onChange={v => set({ numFormat: v })} options={[{ value: 'plain', label: 'Angka saja' }, { value: 'date', label: 'Pakai tanggal' }]} /></Field>
+      {s.numFormat === 'plain' && <Field label="Jumlah digit"><Seg value={Number(s.numDigits) || 4} onChange={v => set({ numDigits: v })} options={[{ value: 3, label: '001' }, { value: 4, label: '0001' }, { value: 5, label: '00001' }]} /></Field>}
+      <Field label="Awalan (opsional)" hint={s.numFormat === 'plain' ? 'Kosongkan kalau cuma mau angka' : 'Kosong = INV'}><input className="input" maxLength={6} value={s.prefix} onChange={e => set({ prefix: e.target.value.replace(/[^a-zA-Z0-9]/g, '').toUpperCase() })} placeholder={s.numFormat === 'plain' ? 'Tanpa awalan' : 'INV'} /></Field>
+      <Field label="Nomor nota berikutnya" hint="Ubah kalau mau melanjutkan nomor dari nota kertas">
+        <div className="row gap8">
+          <input className="input num" inputMode="numeric" value={next} onChange={e => setNext(e.target.value.replace(/\D/g, '').slice(0, 7))} />
+          <button className="btn primary sm" style={{ height: 54 }} disabled={!n || n === counter + 1} onClick={async () => {
+            if (n <= counter && !(await confirmDialog({ title: 'Nomor lebih kecil?', message: `Nomor terakhir yang terpakai ${receiptNo(s, counter)}. Kalau diubah ke ${receiptNo(s, n)} bisa ada nomor kembar.`, ok: 'Tetap ubah' }))) return;
+            useStore.getState().setNextNo(n); fx('success'); toast(`Nota berikutnya: ${receiptNo(s, n)}`);
+          }}>Simpan</button>
+        </div>
+      </Field>
+      <div className="small">Nota berikutnya: <b className="num">{preview}</b>{dup ? <span className="tiny bold red"> · nomor ini sudah pernah dipakai</span> : null}</div>
+    </div>
   );
 }

@@ -87,7 +87,9 @@ function payLines(b, sale, s) {
   if (sale.method === 'debt') {
     const paid = (sale.payments || []).reduce((a, p) => a + p.amount, 0);
     if (paid) b.row('Sudah dibayar', rp(paid, false));
-    if (sale.status === 'debt') { b.row(s.trackOrders ? 'SISA BAYAR' : 'SISA (KASBON)', rp(sale.total - paid), { bold: true }); }
+    // belum bayar sama sekali: cukup total + cap BELUM LUNAS, tanpa baris bayar
+    if (sale.status === 'debt' && !paid && s.stampOn !== false) return;
+    if (sale.status === 'debt') { b.row(paid ? (s.trackOrders ? 'SISA BAYAR' : 'SISA (KASBON)') : 'Belum dibayar', rp(sale.total - paid), { bold: true }); }
     else b.text('*** LUNAS ***', { align: 'c', bold: true });
   } else {
     b.row(`Bayar (${methodName(sale.method)})`, rp(sale.paid, false));

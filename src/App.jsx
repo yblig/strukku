@@ -68,6 +68,7 @@ function TabBar() {
   const cartCount = useStore(s => s.cart.items.reduce((a, i) => a + i.qty, 0));
   const go = async t => {
     if (t === 'finance') { const ok = await useUI.getState().requirePin('finance', 'Buka Keuangan'); if (!ok) return; }
+    if (t === 'history') { const ok = await useUI.getState().requirePin('history', 'Buka arsip nota'); if (!ok) return; }
     useUI.getState().setTab(t);
   };
   const Item = ({ id, icon: Icon, label }) => (
