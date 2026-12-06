@@ -3,7 +3,7 @@
 //   { auth: sha256(kunci), t: waktu terakhir, cols: { sales: { id: { r, t } } }, tomb: { sales: { id: t } }, singles: { settings: { v, t } } }
 // Klien mengirim perubahan miliknya (ups/dels/singles) lalu menerima perubahan sejak `since`.
 // Penulisan memakai ETag (ifMatch) supaya dua HP yang sinkron bersamaan tidak saling menimpa.
-import { get, put, BlobPreconditionFailedError, BlobNotFoundError } from '@vercel/blob';
+import { get, put, head, BlobPreconditionFailedError, BlobNotFoundError } from '@vercel/blob';
 import { createHash, randomBytes, timingSafeEqual } from 'node:crypto';
 
 const COLS = new Set(['categories', 'products', 'sales', 'finance', 'customers', 'stockLog', 'shifts', 'vouchers', 'payables', 'bills', 'todos', 'activity', 'deposits', 'promos', 'pickups', 'complaints']);
@@ -89,6 +89,7 @@ export async function POST(request) {
   const id = String(body.store || '').toUpperCase(); const key = String(body.key || '');
   if (!ID_RE.test(id) || key.length < 12) return json(400, { error: 'Kode toko tidak valid' });
 
+  const dbg = [];
   for (let attempt = 0; attempt < 6; attempt++) {
     const cur = await readDb(id);
     if (!cur) return json(404, { error: 'Kode toko tidak ditemukan' });
@@ -102,11 +103,11 @@ export async function POST(request) {
       db.t = now;
       if (body.device) { db.devices ||= {}; db.devices[String(body.device).slice(0, 40)] = { role: body.role, at: now }; }
       try { await writeDb(id, db, etag); }
-      catch (e) { if (e instanceof BlobPreconditionFailedError) { await new Promise(r => setTimeout(r, 120 + Math.random() * 300)); continue; } throw e; }
+      catch (e) { if (e instanceof BlobPreconditionFailedError) { try { const hd = await head(path(id)); dbg.push({ getEtag: etag, headEtag: hd.etag, at: hd.uploadedAt }); } catch (x) { dbg.push(String(x)); } await new Promise(r => setTimeout(r, 120 + Math.random() * 300)); continue; } throw e; }
     }
     return json(200, { t: changed ? now : db.t || 0, changes: out, name: db.name || '', devices: db.devices || {} });
   }
-  return json(409, { error: 'Sedang sibuk, coba lagi sebentar' });
+  return json(409, { error: 'Sedang sibuk, coba lagi sebentar', dbg });
 }
 
 export function GET() { return json(200, { ok: true, service: 'strukku-sync' }); }

@@ -13,10 +13,12 @@ import { useStore, startPersist } from './store.js';
 import { loadSounds, syncFx } from './lib/fx.js';
 import { autoConnect } from './lib/printer.js';
 import App from './App.jsx';
+import { loadSyncMeta } from './lib/sync.js';
 
 (async () => {
   await storage.init();
   useStore.getState().hydrate();
+  loadSyncMeta();
   startPersist();
   syncFx();
   await native.init();

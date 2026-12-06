@@ -16,7 +16,9 @@ const API = (Capacitor.isNativePlatform() || location.hostname === 'localhost' ?
 const INTERVAL = { kasir: 10 * 60e3, owner: 10 * 60e3, full: 10 * 60e3 };
 const CHUNK = 2.5e6; // batas kiriman per permintaan (Vercel maks 4,5 MB)
 
-export const useSync = create(() => ({ ...storage.get('sync', {}), busy: false, error: '', pending: 0 }));
+export const useSync = create(() => ({ busy: false, error: '', pending: 0 }));
+// panggil setelah storage.init() (di main.jsx) supaya kode toko terbaca dari penyimpanan HP
+export const loadSyncMeta = () => useSync.setState({ ...storage.get('sync', {}) });
 const saveMeta = () => { const { store, key, since, hashes, device, last, name } = useSync.getState(); storage.set('sync', { store, key, since, hashes, device, last, name }); };
 export const linked = () => !!useSync.getState().store;
 
