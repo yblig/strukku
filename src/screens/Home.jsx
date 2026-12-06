@@ -15,6 +15,9 @@ import { BarChart } from '../components/charts.jsx';
 import { fx } from '../lib/fx.js';
 import { SaleRow } from './Sales.jsx';
 import { Reminders } from './Extras.jsx';
+import { useRole } from '../lib/role.js';
+import { SyncBadge } from './SyncScreen.jsx';
+import { Crown, Users } from 'lucide-react';
 
 export function PrinterPill() {
   const p = usePrinter(); const name = useStore(s => s.settings.printerName);
@@ -65,6 +68,7 @@ export default function Home() {
   const archLocked = st.settings.pin && st.settings.lock?.history;
   const recent = (archLocked ? st.sales.filter(x => x.date >= new Date().setHours(0, 0, 0, 0)) : st.sales).slice(0, 5);
   const [pick, setPick] = useState(false);
+  const role = useRole();
   const [newName, setNewName] = useState('');
   const names = [...new Set([s.cashier, ...(s.cashiers || [])].filter(Boolean))];
   const addName = () => { const n = newName.trim(); if (!n) return; useStore.getState().setSettings({ cashiers: [...new Set([...(s.cashiers || []), n])], cashier: n }); setNewName(''); fx('success'); setPick(false); toast(`Kasir sekarang: ${n}`); };
@@ -89,8 +93,9 @@ export default function Home() {
         <div className="grow">
           <button className="sub row" style={{ gap: 4 }} onClick={() => setPick(true)}>{greeting()}{s.cashier ? `, ${s.cashier}` : ''} 👋 <ChevronDown size={14} /></button>
           <h1 style={{ fontSize: '1.35rem' }}>{s.storeName || 'Toko Saya'}</h1>
+          <div style={{ marginTop: 4 }}><SyncBadge compact /></div>
         </div>
-        <PrinterPill />
+        {role === 'owner' ? <span className="tag blue" style={{ alignSelf: 'center' }}><Crown size={13} /> Owner</span> : <PrinterPill />}
       </div>
       <div className="scroll with-tabbar">
         <div className="pad">
@@ -117,12 +122,17 @@ export default function Home() {
                 <div className="row tiny bold" style={{ justifyContent: 'space-between', opacity: 0.95 }}><span><Target size={13} style={{ verticalAlign: -2 }} /> Target {rp(s.dailyTarget)}</span><span>{pct >= 100 ? 'Tercapai 🎉' : `${pct}%`}</span></div>
                 <div style={{ height: 8, borderRadius: 4, background: 'rgba(255,255,255,.25)', marginTop: 6, overflow: 'hidden' }}><motion.div initial={{ width: 0 }} animate={{ width: pct + '%' }} transition={{ duration: 0.8 }} style={{ height: '100%', borderRadius: 4, background: pct >= 100 ? '#FFD36B' : '#fff' }} /></div>
               </div>); })()}
+            {role === 'owner' ? (
+              <button className="btn block mt16" onClick={() => nav.push('insights')} style={{ background: '#fff', color: 'var(--primary-dark)', boxShadow: '0 6px 16px rgba(0,0,0,.15)' }}>
+                <BarChart3 size={21} /> Analisis usaha
+              </button>
+            ) : (
             <button className="btn block mt16" onClick={() => nav.tab('cashier')} style={{ background: '#fff', color: 'var(--primary-dark)', boxShadow: '0 6px 16px rgba(0,0,0,.15)' }}>
               <ShoppingBag size={21} /> Mulai Transaksi
-            </button>
+            </button>)}
           </motion.div>
 
-          <div className="row mt12" style={{ gap: 12 }}>
+          {role !== 'kasir' && <div className="row mt12" style={{ gap: 12 }}>
             <div className="card grow" style={{ padding: 14 }} onClick={hidden ? reveal : undefined}>
               <div className="tiny bold muted">Pengeluaran hari ini</div>
               <div className="bold num red mt8" style={{ fontSize: '1.15rem' }}>{hidden ? <span className="row muted" style={{ gap: 6 }}><Lock size={15} />••••••</span> : rp(today.out)}</div>
@@ -131,14 +141,22 @@ export default function Home() {
               <div className="tiny bold muted">Laba bersih hari ini</div>
               <div className="bold num mt8" style={{ fontSize: '1.15rem', color: today.net >= 0 ? 'var(--income)' : 'var(--expense)' }}>{hidden ? <span className="row muted" style={{ gap: 6 }}><Eye size={15} />Lihat</span> : rp(today.net)}</div>
             </div>
-          </div>
+          </div>}
 
+          {role === 'kasir' ? (
+            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(4, 1fr)', gap: 10, marginTop: 14 }}>
+              <Quick icon={Users} label="Pelanggan" color="#1FA3B5" bg="color-mix(in srgb, #1FA3B5 14%, var(--surface))" onClick={() => nav.push('customers')} />
+              <Quick icon={Package} label="Produk & Stok" color="var(--info)" bg="var(--info-soft)" onClick={() => nav.push('products')} />
+              <Quick icon={HandCoins} label="Kasbon" color="#C27C00" bg="var(--accent-soft)" onClick={() => nav.push('debts')} />
+              <Quick icon={DoorOpen} label="Buka / Tutup" color="var(--income)" bg="var(--income-soft)" onClick={() => nav.push('shift')} />
+            </div>
+          ) : (
           <div style={{ display: 'grid', gridTemplateColumns: 'repeat(4, 1fr)', gap: 10, marginTop: 14 }}>
             <Quick icon={ArrowDownCircle} label="Catat Pemasukan" color="var(--income)" bg="var(--income-soft)" onClick={() => openFinance('in')} />
             <Quick icon={ArrowUpCircle} label="Catat Pengeluaran" color="var(--expense)" bg="var(--expense-soft)" onClick={() => openFinance('out')} />
             <Quick icon={Package} label="Produk & Stok" color="var(--info)" bg="var(--info-soft)" onClick={() => nav.push('products')} />
             <Quick icon={BarChart3} label="Laporan" color="#A86A00" bg="var(--accent-soft)" onClick={async () => { if (await useUI.getState().requirePin('reports', 'Buka Laporan')) nav.push('reports'); }} />
-          </div>
+          </div>)}
 
           {s.trackOrders && (
             <button className="card row mt16" style={{ width: '100%', padding: 16, textAlign: 'left', gap: 14 }} onClick={() => nav.push('orders')}>

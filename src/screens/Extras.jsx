@@ -18,6 +18,7 @@ import { printBlocks } from '../lib/printer.js';
 import { charsFor } from '../lib/receipt.js';
 import { savePhoto, getPhoto, deletePhoto, customersFromCsv, daysToBirthday, fmtBirthday, normBirthday, saleVars, evalCalc, dailyRecap } from '../lib/extras.js';
 import { openWa } from './Customers.jsx';
+import { roleOf } from '../lib/role.js';
 
 const paidOf = s => (s.payments || []).reduce((a, p) => a + p.amount, 0);
 const monthKey = (d = new Date()) => `${d.getFullYear()}-${d.getMonth() + 1}`;
@@ -39,6 +40,7 @@ function Item({ icon: Icon, color = 'var(--primary)', title, sub, onClick, right
 // ======================================================================
 export function ExtrasHub() {
   const st = useStore(); const s = st.settings;
+  const kasir = roleOf() === 'kasir';
   const stale = useStaleOrders();
   const bdays = st.customers.filter(c => { const d = daysToBirthday(c.birthday); return d != null && d <= 7; }).length;
   const openTodos = st.todos.filter(t => !todoDone(t)).length;
@@ -51,7 +53,7 @@ export function ExtrasHub() {
       <div className="section-title">Fitur keren</div>
       <div className="list">
         <Item icon={Monitor} color="var(--primary)" title="Layar pelanggan" sub="Tampilkan pesanan & total ke pembeli" onClick={() => nav.push('display')} />
-        <Item icon={LineChart} color="var(--income)" title="Analisis usaha" sub="Perkiraan omzet, 12 bulan, produk untung & tidak laku" onClick={() => nav.push('insights')} />
+        {!kasir && <Item icon={LineChart} color="var(--income)" title="Analisis usaha" sub="Perkiraan omzet, 12 bulan, produk untung & tidak laku" onClick={() => nav.push('insights')} />}
         <Item icon={BadgePercent} color="#C27C00" title="Promo otomatis & diskon grup" sub={`${st.promos.filter(p => p.active !== false).length} promo aktif`} onClick={() => nav.push('promos')} />
         <Item icon={ListOrdered} color="#1DA851" title="Daftar harga" sub="Kirim ke WA atau cetak" onClick={() => nav.push('pricelist')} />
         <Item icon={CalendarClock} color="#2F6FDB" title="Jadwal jemput rutin" sub={`${st.pickups.filter(p => p.days?.includes(new Date().getDay())).length} jadwal hari ini`} onClick={() => nav.push('pickups')} />
@@ -77,18 +79,18 @@ export function ExtrasHub() {
         <Item icon={Megaphone} color="#F2A93B" title="Kirim promo ke pelanggan" sub="Broadcast WhatsApp per grup" onClick={() => nav.push('broadcast')} />
         <Item icon={FileUp} color="#1FA3B5" title="Impor pelanggan dari CSV / Excel" sub="Pindahkan daftar pelanggan lama" onClick={() => nav.push('importCustomers')} />
       </div>
-      <div className="section-title">Keuangan</div>
+      {!kasir && <><div className="section-title">Keuangan</div>
       <div className="list">
         <Item icon={PiggyBank} color="var(--income)" title="Anggaran pengeluaran" sub="Batas belanja per kategori tiap bulan" onClick={() => nav.push('budgets')} />
         <Item icon={CalendarClock} color="#8E5BD8" title="Tagihan rutin bulanan" sub={`${st.bills.length} tagihan · sewa, listrik, internet`} onClick={() => nav.push('bills')} />
         <Item icon={Truck} color="var(--expense)" title="Utang ke supplier" sub={payOpen ? `Belum lunas ${rp(payOpen)}` : 'Tidak ada utang'} onClick={() => nav.push('payables')} />
         <Item icon={CalendarDays} color="var(--info)" title="Kalender penjualan" sub="Lihat hari ramai & sepi" onClick={() => nav.push('calendar')} />
         <Item icon={Send} color="#1DA851" title="Kirim rekap harian ke WhatsApp" sub={s.ownerPhone ? `Ke ${s.ownerPhone}` : 'Ringkasan hari ini untuk pemilik'} onClick={() => nav.push('recap')} />
-      </div>
+      </div></>}
       <div className="section-title">Toko</div>
       <div className="list">
         <Item icon={ListChecks} color="var(--primary)" title="Tugas harian" sub={openTodos ? `${openTodos} belum selesai` : 'Semua beres'} onClick={() => nav.push('todos')} />
-        <Item icon={History} color="var(--muted)" title="Riwayat aktivitas" sub="Siapa melakukan apa & kapan" onClick={() => nav.push('activity')} />
+        {!kasir && <Item icon={History} color="var(--muted)" title="Riwayat aktivitas" sub="Siapa melakukan apa & kapan" onClick={() => nav.push('activity')} />}
       </div>
     </Page>
   );

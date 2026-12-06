@@ -1,5 +1,6 @@
 import { RackSheet, PhotoStrip } from './Extras.jsx';
 import { RatingRow } from './Extras2.jsx';
+import { useRole } from '../lib/role.js';
 import { speakSale, confetti } from '../lib/extras2.js';
 import { waNota } from '../lib/extras.js';
 import { openWa } from './Customers.jsx';
@@ -20,7 +21,7 @@ import { buildLabelReceipt, blocksToText } from '../lib/receipt.js';
 import { shareFile, toCsv } from '../lib/share.js';
 import { canBt } from '../lib/printer.js';
 import { RotateCcw, MessageSquareText, Tag as TagIcon, FileDown, CalendarRange, Minus, Plus } from 'lucide-react';
-import { toDateInput, fromDateInput, fmtDate } from '../lib/format.js';
+import { toDateInput, fromDateInput, fmtDate, startOfDay } from '../lib/format.js';
 import { ArtReceipt } from '../components/art.jsx';
 import { useWorkActions, workOf } from './Orders.jsx';
 import { dueLabel } from './Cashier.jsx';
@@ -305,7 +306,10 @@ export function rangeOf(period, range) {
 export const defaultRange = () => [toDateInput(Date.now() - 6 * 864e5), toDateInput(Date.now())];
 
 export function History() {
-  const sales = useStore(s => s.sales);
+  // aplikasi kasir: hanya nota hari ini, arsip lama ada di aplikasi owner
+  const kasir = useRole() === 'kasir';
+  const allSales = useStore(s => s.sales);
+  const sales = useMemo(() => (kasir ? allSales.filter(x => x.date >= startOfDay()) : allSales), [allSales, kasir]);
   const [q, setQ] = useState(''); const [status, setStatus] = useState('all'); const [period, setPeriod] = useState('all');
   const [range, setRange] = useState(defaultRange);
   const sel = useSelection();
@@ -339,13 +343,14 @@ export function History() {
   return (
     <div className="page">
       {sel.on ? <SelectHeader selection={sel} allIds={filtered.map(x => x.id)} label={`dipilih · ${rp(chosenTotal)}`} />
-        : <Header title="Riwayat Transaksi" sub={`${filtered.length} transaksi · ${rp(total)}`} back={false}
+        : <Header title={kasir ? 'Nota Hari Ini' : 'Riwayat Transaksi'} sub={`${filtered.length} transaksi · ${rp(total)}`} back={false}
           right={filtered.length > 0 ? <button className="icon-btn solid" onClick={() => sel.start()} aria-label="Pilih banyak"><CheckCircle2 size={21} /></button> : null} />}
       <div className="pad" style={{ paddingBottom: 10 }}>
         <div className="search"><Search size={20} /><input className="input" value={q} onChange={e => setQ(e.target.value)} placeholder="Cari no. struk, pelanggan, barang…" />
           {q && <button onClick={() => setQ('')} style={{ position: 'absolute', right: 12, top: 13 }}><X size={20} color="var(--muted)" /></button>}</div>
       </div>
-      <DateRangeChips period={period} setPeriod={setPeriod} range={range} setRange={setRange} options={[['all', 'Semua waktu'], ['today', 'Hari ini'], ['yesterday', 'Kemarin'], ['7d', '7 hari'], ['month', 'Bulan ini']]} />
+      {kasir && <div className="tiny muted" style={{ padding: '0 16px 8px' }}>🔒 Nota hari sebelumnya hanya bisa dibuka di aplikasi Owner</div>}
+      {!kasir && <DateRangeChips period={period} setPeriod={setPeriod} range={range} setRange={setRange} options={[['all', 'Semua waktu'], ['today', 'Hari ini'], ['yesterday', 'Kemarin'], ['7d', '7 hari'], ['month', 'Bulan ini']]} />}
       <div className="chips" style={{ paddingBottom: 10 }}>
         {[['all', 'Semua status'], ['paid', 'Lunas'], ['debt', 'Kasbon'], ['void', 'Dibatalkan']].map(([k, l]) => <button key={k} className={'chip' + (status === k ? ' on' : '')} onClick={() => { fx('tap'); setStatus(k); }}>{l}</button>)}
       </div>

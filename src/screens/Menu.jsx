@@ -1,4 +1,6 @@
-import { Sparkles, Search } from 'lucide-react';
+import { Sparkles, Search, Cloud } from 'lucide-react';
+import { useRole, ROLE_NAME, FORCED_ROLE } from '../lib/role.js';
+import { useSync } from '../lib/sync.js';
 import { DoorOpen, ClipboardList, Briefcase, Receipt, Printer, Package, Tags, Users, HandCoins, BarChart3, ShieldCheck, Palette, DatabaseBackup, Info, ChevronRight, Calculator, Store } from 'lucide-react';
 import { useStore, bizOf } from '../store.js';
 import { useUI, nav } from '../ui.js';
@@ -25,6 +27,7 @@ export default function Menu() {
   const debtTotal = debts.reduce((a, x) => a + x.total - (x.payments || []).reduce((b, p) => b + p.amount, 0), 0);
   const guard = (area, title, page) => async () => { if (await useUI.getState().requirePin(area, title)) nav.push(page); };
   const set = (page) => guard('settings', 'Buka Pengaturan', page);
+  const role = useRole(); const sy = useSync();
   return (
     <div className="page">
       <Header title="Menu" back={false} />
@@ -41,6 +44,8 @@ export default function Menu() {
         </button>
 
         <div className="list mt12">
+          <Item icon={Cloud} color="var(--primary)" bg="var(--primary-soft)" title="Sinkron Kasir & Owner" sub={sy.store ? (sy.error ? `⚠ ${sy.error}` : `Tersambung · toko ${sy.store}`) : role === 'owner' ? 'Sambungkan ke HP kasir' : 'Lihat data kasir dari HP owner'}
+            right={<span className="tag gray" style={{ marginRight: 4 }}>{ROLE_NAME[role]}</span>} onClick={guard('settings', 'Buka Pengaturan', 'sync')} />
           <Item icon={Sparkles} color="#D9488F" bg="color-mix(in srgb, #D9488F 14%, var(--surface))" title="Fitur Lainnya" sub="Voucher, poin, saldo, anggaran, tagihan, ulang tahun, dll" onClick={() => nav.push('extras')} />
           <Item icon={Search} color="var(--info)" bg="var(--info-soft)" title="Cari apa saja" sub="Produk, pelanggan, transaksi" onClick={() => nav.push('search')} />
         </div>
@@ -62,7 +67,7 @@ export default function Menu() {
           <Item icon={Users} color="#1FA3B5" bg="color-mix(in srgb, #1FA3B5 14%, var(--surface))" title="Pelanggan" sub={`${st.customers.length} pelanggan`} onClick={() => nav.push('customers')} />
           {s.trackOrders && <Item icon={ClipboardList} color="var(--info)" bg="var(--info-soft)" title={s.bizType === 'laundry' ? 'Cucian (status & ambil)' : 'Pesanan Berjalan'} sub="Diproses, siap diambil, sudah diambil" onClick={() => nav.push('orders')} />}
           <Item icon={HandCoins} color="#C27C00" bg="var(--accent-soft)" title="Kasbon / Utang Pelanggan" sub={debts.length ? `${debts.length} belum lunas · ${rp(debtTotal)}` : 'Semua lunas'} onClick={() => nav.push('debts')} />
-          <Item icon={BarChart3} color="var(--income)" bg="var(--income-soft)" title="Laporan & Laba Rugi" sub="Omzet, laba, produk terlaris, ekspor" onClick={guard('reports', 'Buka Laporan', 'reports')} />
+          {role !== 'kasir' && <Item icon={BarChart3} color="var(--income)" bg="var(--income-soft)" title="Laporan & Laba Rugi" sub="Omzet, laba, produk terlaris, ekspor" onClick={guard('reports', 'Buka Laporan', 'reports')} />}
         </div>
 
         <div className="section-title">Aplikasi</div>

@@ -96,7 +96,7 @@ function OrderCard({ sale, actions }) {
   );
 }
 
-export default function Orders() {
+export default function Orders({ asTab = false }) {
   const sales = useStore(st => st.sales); const s = useStore(st => st.settings);
   const [tab, setTab] = useState('process'); const [q, setQ] = useState('');
   const actions = useWorkActions();
@@ -111,7 +111,7 @@ export default function Orders() {
   const stale = useStaleOrders();
   const lt = laundry ? laundryToday(sales) : null;
   return (
-    <Page title={laundry ? 'Cucian' : 'Pesanan Berjalan'} sub={`${counts.process} diproses · ${counts.ready} siap diambil`}>
+    <Page back={!asTab} title={laundry ? 'Cucian' : 'Pesanan Berjalan'} sub={`${counts.process} diproses · ${counts.ready} siap diambil`}>
       {stale.length > 0 && <button className="card row" style={{ width: '100%', textAlign: 'left', background: 'var(--expense-soft)', boxShadow: 'none', marginBottom: 12, gap: 12 }} onClick={() => nav.push('stale')}>
         <Archive size={24} color="var(--expense)" /><div className="grow"><div className="bold">{stale.length} {laundry ? 'cucian' : 'pesanan'} menumpuk</div><div className="tiny muted">Siap lebih dari {s.staleDays} hari, ingatkan pelanggan</div></div>
       </button>}

@@ -48,12 +48,6 @@ jobs:
         run: |
           if [ -f package-lock.json ]; then npm ci; else npm install; fi
 
-      - name: Build web app
-        run: npm run build
-
-      - name: Sync Capacitor
-        run: npx cap sync android
-
       - name: Decode release keystore (optional, from secrets)
         env:
           KEYSTORE_BASE64: ${{ secrets.KEYSTORE_BASE64 }}
@@ -66,42 +60,52 @@ jobs:
             echo "No KEYSTORE_BASE64 secret; signing with the repo's sideload keystore"
           fi
 
-      - name: Build release APK
-        working-directory: android
+      # Dua aplikasi dari kode yang sama:
+      #   StrukKu Kasir (com.yblig.strukku, sama dengan aplikasi lama → data di HP tetap ada)
+      #   StrukKu Owner (com.yblig.strukku.owner, bisa dipasang berdampingan)
+      - name: Build APK Kasir & Owner
+        id: apk
         env:
           RELEASE_KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
           RELEASE_KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
           RELEASE_KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
         run: |
-          chmod +x gradlew
-          ./gradlew assembleRelease --no-daemon --stacktrace
-
-      - name: Name the APK
-        id: apk
-        run: |
-          NAME=$(node -p "require('./capacitor.config.json').appName.replace(/[^A-Za-z0-9]+/g,'-')")
+          chmod +x android/gradlew
           VERSION=$(node -p "require('./package.json').version")
-          OUT="${NAME}-v${VERSION}-build${GITHUB_RUN_NUMBER}.apk"
-          cp android/app/build/outputs/apk/release/app-release.apk "$OUT"
-          echo "file=$OUT" >> "$GITHUB_OUTPUT"
-          echo "name=$NAME" >> "$GITHUB_OUTPUT"
+          FILES=""
+          for ROLE in kasir owner; do
+            if [ "$ROLE" = kasir ]; then ID=com.yblig.strukku; NAME="StrukKu Kasir"; else ID=com.yblig.strukku.owner; NAME="StrukKu Owner"; fi
+            VITE_ROLE=$ROLE npm run build
+            npx cap sync android
+            (cd android && ./gradlew assembleRelease --no-daemon --stacktrace -PappId="$ID" -PappName="$NAME")
+            OUT="StrukKu-${ROLE^}-v${VERSION}-build${GITHUB_RUN_NUMBER}.apk"
+            cp android/app/build/outputs/apk/release/app-release.apk "$OUT"
+            ls -la "$OUT"
+            FILES="$FILES $OUT"
+          done
           echo "version=$VERSION" >> "$GITHUB_OUTPUT"
-          ls -la "$OUT"
+          {
+            echo "files<<EOF"
+            for f in $FILES; do echo "$f"; done
+            echo "EOF"
+          } >> "$GITHUB_OUTPUT"
 
       - uses: actions/upload-artifact@v4
         with:
-          name: ${{ steps.apk.outputs.name }}-apk
-          path: ${{ steps.apk.outputs.file }}
+          name: StrukKu-apk
+          path: StrukKu-*.apk
 
       - name: Publish GitHub Release
         uses: softprops/action-gh-release@v2
         with:
           tag_name: strukku-v${{ steps.apk.outputs.version }}-build${{ github.run_number }}
           target_commitish: ${{ github.sha }}
-          name: ${{ steps.apk.outputs.name }} v${{ steps.apk.outputs.version }} (build ${{ github.run_number }})
+          name: StrukKu v${{ steps.apk.outputs.version }} (build ${{ github.run_number }})
           body: |
-            Tap the .apk below to download it on your Android phone, then open it to install.
-            (First time: allow "Install unknown apps" for your browser/file manager.)
+            Dua aplikasi:
+            - StrukKu-Kasir: untuk HP kasir / laundry (menggantikan StrukKu lama, data tetap ada)
+            - StrukKu-Owner: untuk HP pemilik, lihat nota, laporan & keuangan dari HP kasir
+            Ketuk file .apk untuk mengunduh, lalu buka untuk memasang.
             Built from ${{ github.sha }}.
-          files: ${{ steps.apk.outputs.file }}
+          files: ${{ steps.apk.outputs.files }}
           make_latest: true

@@ -84,7 +84,7 @@ function CustRow({ c, spent, debt, count, sel }) {
   );
 }
 
-export function Customers() {
+export function Customers({ asTab = false }) {
   const customers = useStore(s => s.customers); const sales = useStore(s => s.sales);
   const [q, setQ] = useState(''); const [edit, setEdit] = useState(null); const [grp, setGrp] = useState('all');
   const sel = useSelection();
@@ -103,7 +103,7 @@ export function Customers() {
   return (
     <div className="page">
       {sel.on ? <SelectHeader selection={sel} allIds={list.map(x => x.c.id)} label="pelanggan dipilih" />
-        : <Header title="Pelanggan" sub={`${customers.length} pelanggan`} right={<>
+        : <Header back={!asTab} title="Pelanggan" sub={`${customers.length} pelanggan`} right={<>
           {customers.length > 0 && <button className="icon-btn solid" onClick={() => sel.start()} aria-label="Pilih banyak"><CheckSquare size={21} /></button>}
           <button className="icon-btn solid" onClick={() => setEdit({})}><Plus size={22} /></button>
         </>} />}

@@ -1,6 +1,9 @@
 import { useEffect, useState } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
-import { Home as HomeIcon, ReceiptText, ShoppingBag, Wallet, LayoutGrid } from 'lucide-react';
+import { Home as HomeIcon, ReceiptText, ShoppingBag, Wallet, LayoutGrid, WashingMachine, ClipboardList, BarChart3, Users } from 'lucide-react';
+import { useRole, roleOf } from './lib/role.js';
+import { startAutoSync, linked } from './lib/sync.js';
+import { SyncSettings, OwnerConnect } from './screens/SyncScreen.jsx';
 import { Capacitor } from '@capacitor/core';
 import { StatusBar, Style } from '@capacitor/status-bar';
 import { useStore } from './store.js';
@@ -35,9 +38,9 @@ const PAGES = {
   extras: ExtrasHub, vouchers: Vouchers, loyalty: Loyalty, laundryOpts: LaundryOpts, payInfo: PayInfo, waTemplates: WaTemplates,
   budgets: Budgets, bills: Bills, payables: Payables, calendar: SalesCalendar, birthdays: Birthdays, broadcast: Broadcast,
   importCustomers: ImportCustomers, todos: Todos, activity: Activity, search: GlobalSearch, recap: DailyRecap, stale: StaleOrders,
-  display: CustomerDisplay, promos: Promos, pickups: Pickups, route: DeliveryRoute, lost: LostCustomers, insights: Insights, pricelist: PriceList, complaints: Complaints
+  sync: SyncSettings, display: CustomerDisplay, promos: Promos, pickups: Pickups, route: DeliveryRoute, lost: LostCustomers, insights: Insights, pricelist: PriceList, complaints: Complaints
 };
-const TABS = { home: Home, history: History, cashier: Cashier, finance: Finance, menu: Menu };
+const TABS = { home: Home, history: History, cashier: Cashier, finance: Finance, menu: Menu, orders: () => <Orders asTab />, reports: () => <Reports asTab />, customers: () => <Customers asTab /> };
 
 function useTheme() {
   const theme = useStore(s => s.settings.theme); const big = useStore(s => s.settings.bigText);
@@ -65,10 +68,11 @@ function useTheme() {
 
 function TabBar() {
   const tab = useUI(s => s.tab);
+  const role = useRole(); const track = useStore(s => s.settings.trackOrders); const laundry = useStore(s => s.settings.bizType === 'laundry');
   const cartCount = useStore(s => s.cart.items.reduce((a, i) => a + i.qty, 0));
   const go = async t => {
     if (t === 'finance') { const ok = await useUI.getState().requirePin('finance', 'Buka Keuangan'); if (!ok) return; }
-    if (t === 'history') { const ok = await useUI.getState().requirePin('history', 'Buka arsip nota'); if (!ok) return; }
+    if (t === 'history' && roleOf() !== 'kasir') { const ok = await useUI.getState().requirePin('history', 'Buka arsip nota'); if (!ok) return; }
     useUI.getState().setTab(t);
   };
   const Item = ({ id, icon: Icon, label }) => (
@@ -83,12 +87,17 @@ function TabBar() {
       <Item id="home" icon={HomeIcon} label="Beranda" />
       <Item id="history" icon={ReceiptText} label="Riwayat" />
       <div className="tab-center">
-        <button onClick={() => go('cashier')} style={tab === 'cashier' ? { filter: 'brightness(1.08)' } : null}>
-          <ShoppingBag size={24} />Kasir
-          {cartCount > 0 && <span className="badge" style={{ position: 'absolute', marginLeft: 44, marginTop: -44, background: 'var(--accent)', color: '#3A2600', border: '2px solid var(--bg)' }}>{cartCount}</span>}
-        </button>
+        {role === 'owner' ? (
+          <button onClick={() => go('reports')} style={tab === 'reports' ? { filter: 'brightness(1.08)' } : null}><BarChart3 size={24} />Laporan</button>
+        ) : (
+          <button onClick={() => go('cashier')} style={tab === 'cashier' ? { filter: 'brightness(1.08)' } : null}>
+            <ShoppingBag size={24} />Kasir
+            {cartCount > 0 && <span className="badge" style={{ position: 'absolute', marginLeft: 44, marginTop: -44, background: 'var(--accent)', color: '#3A2600', border: '2px solid var(--bg)' }}>{cartCount}</span>}
+          </button>
+        )}
       </div>
-      <Item id="finance" icon={Wallet} label="Keuangan" />
+      {role === 'kasir' ? (track ? <Item id="orders" icon={laundry ? WashingMachine : ClipboardList} label={laundry ? 'Cucian' : 'Pesanan'} /> : <Item id="customers" icon={Users} label="Pelanggan" />)
+        : <Item id="finance" icon={Wallet} label="Keuangan" />}
       <Item id="menu" icon={LayoutGrid} label="Menu" />
     </div>
   );
@@ -123,6 +132,10 @@ export default function App() {
     useUI.setState({ pinReq: { title: 'Buka StrukKu', noCancel: true, resolve: ok => { if (ok) setAppLocked(false); } } });
   }, [appLocked]);
 
+  useEffect(() => { startAutoSync(); }, []);
+  const role = useRole();
+  // HP owner yang belum tersambung: langsung ke layar sambungkan toko
+  if (role === 'owner' && !linked() && !onboarded) return <><OwnerConnect /><DialogHost /><ToastHost /></>;
   if (!onboarded) return <><Onboarding /><DialogHost /><ToastHost /></>;
 
   const TabC = TABS[tab];

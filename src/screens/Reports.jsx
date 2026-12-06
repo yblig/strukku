@@ -16,7 +16,7 @@ import { DoorOpen, Clock, Users2, ChevronRight } from 'lucide-react';
 import { BarChart } from '../components/charts.jsx';
 import { ArtChart } from '../components/art.jsx';
 
-export default function Reports() {
+export default function Reports({ asTab = false }) {
   const st = useStore();
   const [period, setPeriod] = useState('today');
   const [range, setRange] = useState(defaultRange);
@@ -70,7 +70,7 @@ export default function Reports() {
   );
 
   return (
-    <Page title="Laporan" sub={label} noPad
+    <Page back={!asTab} title="Laporan" sub={label} noPad
       footer={<div className="row gap12">
         <button className="btn outline grow" onClick={() => setExp(true)}><FileSpreadsheet size={20} /> Ekspor Excel</button>
         <button className="btn primary grow" disabled={busy} onClick={print}>{busy ? <Loader2 size={20} className="spin" /> : <Printer size={20} />} Cetak laporan</button>
