@@ -7,7 +7,7 @@ android {
         applicationId "com.yblig.strukku"
         minSdkVersion rootProject.ext.minSdkVersion
         targetSdkVersion rootProject.ext.targetSdkVersion
-        versionCode ((System.getenv("GITHUB_RUN_NUMBER") ?: "1").toInteger())
+        versionCode (1000 + (System.getenv("GITHUB_RUN_NUMBER") ?: "1").toInteger()) // +1000: lebih tinggi dari build lama di repo experiment
         versionName (new groovy.json.JsonSlurper().parse(rootProject.file('../package.json')).version ?: "1.0.0")
         testInstrumentationRunner "androidx.test.runner.AndroidJUnitRunner"
         aaptOptions {
