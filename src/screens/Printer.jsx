@@ -1,11 +1,11 @@
 import { useCallback, useEffect, useState } from 'react';
 import { motion } from 'framer-motion';
-import { Bluetooth, BluetoothOff, RefreshCw, Printer as PrinterIcon, Settings2, Check, Loader2, Unplug, ShieldAlert, Info } from 'lucide-react';
+import { Bluetooth, BluetoothOff, BluetoothSearching, RefreshCw, Printer as PrinterIcon, Settings2, Check, Loader2, Unplug, ShieldAlert, Info } from 'lucide-react';
 import { useStore } from '../store.js';
 import { toast } from '../ui.js';
 import { fx } from '../lib/fx.js';
 import { native } from '../lib/native.js';
-import { usePrinter, status, listDevices, connect, disconnect, forget, requestAccess, enableBluetooth, openBtSettings, printBlocks, isNative, errText } from '../lib/printer.js';
+import { usePrinter, status, listDevices, connect, disconnect, forget, requestAccess, enableBluetooth, openBtSettings, printBlocks, isNative, webBt, canBt, webChoose, errText } from '../lib/printer.js';
 import { buildTestReceipt } from '../lib/receipt.js';
 import { Page, Toggle, Seg } from '../components/ui.jsx';
 import { ArtPrinter } from '../components/art.jsx';
@@ -25,7 +25,7 @@ function WebPrinterInfo({ test }) {
       <div className="card" style={{ textAlign: 'center', paddingTop: 8 }}>
         <ArtPrinter size={130} />
         <div className="bold" style={{ fontSize: '1.1rem' }}>Cetak lewat AirPrint atau bagikan gambar</div>
-        <div className="small muted mt8" style={{ lineHeight: 1.5 }}>Safari di iPhone/iPad tidak mengizinkan aplikasi web menyambung langsung ke printer Bluetooth. Untuk sambungan Bluetooth langsung, pakai aplikasi Android StrukKu.</div>
+        <div className="small muted mt8" style={{ lineHeight: 1.5 }}>Safari di iPhone/iPad tidak mengizinkan web menyambung ke printer Bluetooth. Supaya bisa langsung nyambung, buka StrukKu lewat browser <b>Bluefy</b> (gratis di App Store), atau pakai Chrome di Android / laptop.</div>
         <button className="btn primary block mt16" onClick={test}><PrinterIcon size={20} /> Coba cetak struk tes</button>
       </div>
       <div className="section-title">Pilihan mencetak</div>
@@ -73,7 +73,12 @@ export default function Printer() {
   };
   const grant = async () => { const r = await requestAccess().catch(() => ({ granted: false })); if (!r.granted) toast('Izin ditolak. Buka Pengaturan HP → Aplikasi → StrukKu → Izin → Perangkat di sekitar.', { type: 'error', duration: 6000 }); refresh(); };
   const connected = p.state === 'connected';
-  if (!isNative) return <WebPrinterInfo test={test} />;
+  if (!canBt) return <WebPrinterInfo test={test} />;
+  const pick = async () => {
+    fx('tap');
+    try { const ok = await webChoose(); if (ok) { fx('success'); toast(`Tersambung ke ${usePrinter.getState().name}`); refresh(); } }
+    catch (e) { if (e.code !== 'CANCEL') { fx('error'); toast(e.code === 'NOT_PRINTER' ? e.message : errText(e), { type: 'error', duration: 4500 }); } }
+  };
 
   return (
     <Page title="Printer Bluetooth" sub={connected ? `Tersambung ke ${p.name}` : 'Sambungkan printer struk thermal'}
@@ -85,7 +90,6 @@ export default function Printer() {
           <span className="bold" style={{ fontSize: '1.1rem' }}>{connected ? p.name : p.state === 'connecting' ? `Menyambung ke ${p.name}…` : s.printerName ? `${s.printerName} (tidak tersambung)` : 'Belum ada printer'}</span>
         </div>
         {p.error && p.state === 'error' && <div className="small red mt8">{p.error}</div>}
-        {!isNative && <div className="tiny muted mt8">Mode demo di browser — di HP Android printer asli akan muncul.</div>}
         <div className="row gap8 mt16">
           {connected ? <>
             <button className="btn outline" onClick={async () => { await disconnect(); fx('toggle'); }}><Unplug size={19} /> Putuskan</button>
@@ -104,7 +108,15 @@ export default function Printer() {
           <button className="btn accent block mt12" onClick={grant}>Izinkan</button>
         </div>
       )}
-      {bt && bt.supported && bt.granted && !bt.enabled && (
+      {webBt && (
+        <button className="btn primary lg block mt12" disabled={p.state === 'connecting'} onClick={pick}>
+          {p.state === 'connecting' ? <Loader2 size={21} className="spin" /> : <BluetoothSearching size={21} />} {s.printerAddress ? 'Cari printer lain' : 'Cari printer Bluetooth'}
+        </button>
+      )}
+      {bt && bt.supported && bt.granted && !bt.enabled && webBt && (
+        <div className="card mt12 row" style={{ background: 'var(--info-soft)', boxShadow: 'none' }}><BluetoothOff size={24} color="var(--info)" /><div className="grow"><div className="bold">Bluetooth masih mati</div><div className="small muted">Nyalakan Bluetooth di HP / laptop dulu.</div></div></div>
+      )}
+      {bt && bt.supported && bt.granted && !bt.enabled && !webBt && (
         <div className="card mt12" style={{ background: 'var(--info-soft)', boxShadow: 'none' }}>
           <div className="row"><BluetoothOff size={24} color="var(--info)" /><div className="grow"><div className="bold">Bluetooth masih mati</div><div className="small muted">Nyalakan Bluetooth untuk menyambung ke printer.</div></div></div>
           <button className="btn primary block mt12" onClick={async () => { await enableBluetooth().catch(e => toast(errText(e), { type: 'error' })); setTimeout(refresh, 2500); }}><Bluetooth size={20} /> Nyalakan Bluetooth</button>
@@ -112,8 +124,8 @@ export default function Printer() {
       )}
       {err && <div className="card mt12 small red">{err}</div>}
 
-      {devices && <>
-        <div className="section-title">Perangkat yang sudah dipasangkan</div>
+      {devices && !(webBt && devices.length === 0) && <>
+        <div className="section-title">{webBt ? 'Printer yang pernah dipakai' : 'Perangkat yang sudah dipasangkan'}</div>
         {devices.length === 0 ? <div className="card muted small" style={{ textAlign: 'center' }}>Belum ada perangkat. Pasangkan printer dulu lewat Pengaturan Bluetooth (lihat langkah di bawah).</div> : (
           <div className="list">
             {devices.map(d => {
@@ -124,7 +136,7 @@ export default function Printer() {
                   <div className="ic" style={{ background: d.printer ? 'var(--primary-soft)' : 'var(--bg2)', color: d.printer ? 'var(--primary)' : 'var(--muted)' }}>{d.printer ? <PrinterIcon size={21} /> : <Bluetooth size={21} />}</div>
                   <div className="grow" style={{ minWidth: 0 }}>
                     <div className="t ellipsis">{d.name}</div>
-                    <div className="s">{d.address}{d.printer ? ' · kemungkinan printer' : ''}</div>
+                    <div className="s">{webBt ? 'Bluetooth' : d.address}{d.printer && !webBt ? ' · kemungkinan printer' : ''}</div>
                   </div>
                   {isCur ? <span className="tag green"><Check size={14} /> Tersambung</span>
                     : <button className={'btn sm ' + (d.printer ? 'primary' : 'outline')} disabled={p.state === 'connecting'} onClick={() => doConnect(d)}>{isConn ? <Loader2 size={18} className="spin" /> : 'Sambungkan'}</button>}
@@ -135,15 +147,15 @@ export default function Printer() {
         )}
       </>}
 
-      <div className="section-title">Printer tidak ada di daftar?</div>
+      <div className="section-title">{webBt ? 'Cara menyambung' : 'Printer tidak ada di daftar?'}</div>
       <div className="card">
-        {[['Nyalakan printer', 'Tekan lama tombol power sampai lampu menyala.'], ['Pasangkan di Pengaturan HP', 'Buka Pengaturan Bluetooth, pilih printer (misal RPP02N, MTP-II, BlueTooth Printer). Jika diminta PIN, coba 0000 atau 1234.'], ['Kembali ke sini', 'Tekan tombol muat ulang ↻ lalu pilih Sambungkan.']].map(([t, d], i) => (
+        {(webBt ? [['Nyalakan printer', 'Tekan lama tombol power sampai lampu menyala. Taruh dekat HP / laptop.'], ['Ketuk Cari printer Bluetooth', 'Jendela pilihan perangkat akan muncul dari browser.'], ['Pilih nama printer Anda', 'Misal RPP02N, MTP-II, Printer001, BlueTooth Printer. Lalu ketuk Sambungkan / Pasangkan.']] : [['Nyalakan printer', 'Tekan lama tombol power sampai lampu menyala.'], ['Pasangkan di Pengaturan HP', 'Buka Pengaturan Bluetooth, pilih printer (misal RPP02N, MTP-II, BlueTooth Printer). Jika diminta PIN, coba 0000 atau 1234.'], ['Kembali ke sini', 'Tekan tombol muat ulang ↻ lalu pilih Sambungkan.']]).map(([t, d], i) => (
           <div key={i} className="row" style={{ alignItems: 'flex-start', gap: 12, marginBottom: 12 }}>
             <div style={{ width: 30, height: 30, borderRadius: 10, background: 'var(--primary)', color: 'var(--on-primary)', display: 'grid', placeItems: 'center', fontWeight: 800, flex: 'none' }}>{i + 1}</div>
             <div><div className="bold">{t}</div><div className="small muted">{d}</div></div>
           </div>
         ))}
-        <button className="btn soft block" onClick={() => openBtSettings()}><Settings2 size={20} /> Buka Pengaturan Bluetooth</button>
+        {!webBt && <button className="btn soft block" onClick={() => openBtSettings()}><Settings2 size={20} /> Buka Pengaturan Bluetooth</button>}
       </div>
 
       <div className="section-title">Pengaturan printer</div>
@@ -152,7 +164,7 @@ export default function Printer() {
         <div className="row" style={{ padding: '6px 0' }}><div className="grow"><div className="bold">Sambung otomatis</div><div className="tiny muted">Langsung tersambung saat aplikasi dibuka</div></div><Toggle on={s.autoConnect} onChange={v => set({ autoConnect: v })} /></div>
         <div className="row" style={{ padding: '6px 0' }}><div className="grow"><div className="bold">Cetak otomatis setelah bayar</div></div><Toggle on={s.autoPrint} onChange={v => set({ autoPrint: v })} /></div>
       </div>
-      <div className="row small muted mt16" style={{ gap: 8, alignItems: 'flex-start' }}><Info size={16} style={{ flex: 'none', marginTop: 2 }} />Mendukung printer thermal Bluetooth ESC/POS 58 mm & 80 mm (RPP02N, Panda, Eppos, Xprinter, MTP, iWare, dll). Printer khusus BLE saja belum didukung.</div>
+      <div className="row small muted mt16" style={{ gap: 8, alignItems: 'flex-start' }}><Info size={16} style={{ flex: 'none', marginTop: 2 }} />{webBt ? 'Di browser, StrukKu memakai Bluetooth BLE (Chrome / Edge di Android, Windows, Mac). Kebanyakan printer thermal 58/80 mm baru sudah mendukung. Kalau printer tidak muncul, pakai aplikasi Android StrukKu.' : 'Mendukung printer thermal Bluetooth ESC/POS 58 mm & 80 mm (RPP02N, Panda, Eppos, Xprinter, MTP, iWare, dll).'}</div>
     </Page>
   );
 }

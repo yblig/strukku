@@ -11,7 +11,7 @@ import { shareCanvas } from '../lib/share.js';
 import { Page, Header, ReceiptPaper, Empty, Sheet, Field, MoneyInput, Seg, useSelection, useLongPress, CheckCircle, SelectHeader, ActionBar, ActionBtn } from '../components/ui.jsx';
 import { buildLabelReceipt, blocksToText } from '../lib/receipt.js';
 import { shareFile, toCsv } from '../lib/share.js';
-import { isNative } from '../lib/printer.js';
+import { canBt } from '../lib/printer.js';
 import { RotateCcw, MessageSquareText, Tag as TagIcon, FileDown, CalendarRange, Minus, Plus } from 'lucide-react';
 import { toDateInput, fromDateInput, fmtDate } from '../lib/format.js';
 import { ArtReceipt } from '../components/art.jsx';
@@ -60,6 +60,7 @@ export async function printSale(sale, copy = '') {
     fx('print'); toast('Struk berhasil dicetak');
     return true;
   } catch (e) {
+    if (e.code === 'CANCEL') return false;
     fx('error');
     if (e.code === 'NO_PRINTER') {
       if (await confirmDialog({ title: 'Printer belum diatur', message: 'Sambungkan printer struk Bluetooth Anda terlebih dahulu.', ok: 'Atur Printer', icon: Printer })) nav.push('printer');
@@ -334,7 +335,7 @@ export function History() {
       <ActionBar show={sel.on}>
         <ActionBtn icon={FileDown} label="Ekspor" disabled={!chosen.length} onClick={exportSel} />
         <ActionBtn icon={MessageSquareText} label="Kirim rekap" disabled={!chosen.length} onClick={summary} />
-        {isNative && <ActionBtn icon={Printer} label="Cetak ulang" disabled={!chosen.length} onClick={reprint} />}
+        {canBt && <ActionBtn icon={Printer} label="Cetak ulang" disabled={!chosen.length} onClick={reprint} />}
       </ActionBar>
     </div>
   );

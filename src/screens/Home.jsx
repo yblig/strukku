@@ -6,7 +6,7 @@ import { Sheet } from '../components/ui.jsx';
 import { toast } from '../ui.js';
 import { ChevronDown, Target, DatabaseBackup, DoorOpen, DoorClosed } from 'lucide-react';
 import { useUI, nav } from '../ui.js';
-import { usePrinter, isNative } from '../lib/printer.js';
+import { usePrinter, isNative, canBt } from '../lib/printer.js';
 import { storage } from '../lib/storage.js';
 import { X, Share as ShareIcon, SquarePlus } from 'lucide-react';
 import { computeReport, dailySeries } from '../lib/report.js';
@@ -19,7 +19,7 @@ export function PrinterPill() {
   const p = usePrinter(); const name = useStore(s => s.settings.printerName);
   const on = p.state === 'connected';
   const color = on ? 'var(--income)' : p.state === 'connecting' ? 'var(--accent)' : 'var(--muted)';
-  if (!isNative) return null;
+  if (!canBt) return null;
   return (
     <button onClick={() => nav.push('printer')} className="row" style={{ gap: 7, height: 40, padding: '0 12px', borderRadius: 20, background: 'var(--surface)', boxShadow: 'var(--shadow)', fontSize: '.8rem', fontWeight: 800, color }}>
       {on ? <Printer size={17} /> : <Bluetooth size={17} className={p.state === 'connecting' ? 'pulse' : ''} />}
