@@ -32,13 +32,13 @@ export default function Menu() {
     <div className="page">
       <Header title="Menu" back={false} />
       <div className="scroll with-tabbar"><div className="pad">
-        <button className="card row" style={{ width: '100%', textAlign: 'left', gap: 14 }} onClick={() => { fx('tap'); set('receiptSettings')(); }}>
+        <button className="card row" style={{ width: '100%', textAlign: 'left', gap: 14 }} onClick={() => { fx('tap'); nav.push('company'); }}>
           <div style={{ width: 60, height: 60, borderRadius: 18, background: 'var(--primary-soft)', display: 'grid', placeItems: 'center', overflow: 'hidden', flex: 'none' }}>
             {st.logo ? <img src={st.logo} alt="" style={{ width: '100%', height: '100%', objectFit: 'contain', background: '#fff' }} /> : <Store size={28} color="var(--primary)" />}
           </div>
           <div className="grow" style={{ minWidth: 0 }}>
             <div className="bold ellipsis" style={{ fontSize: '1.1rem' }}>{s.storeName}</div>
-            <div className="small muted ellipsis">{s.address || 'Atur alamat, logo & footer struk'}</div>
+            <div className="small muted ellipsis">{role === 'kasir' ? '🔒 Data perusahaan · diatur owner' : s.address || 'Data perusahaan: logo, alamat, kontak'}</div>
           </div>
           <ChevronRight size={20} className="chev" />
         </button>

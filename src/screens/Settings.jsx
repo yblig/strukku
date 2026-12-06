@@ -1,6 +1,7 @@
 import { ReceiptText, Keyboard, Speech, PartyPopper, Maximize, ScanLine, Check } from 'lucide-react';
 import { BRANDS, speak, confetti, setFullscreen } from '../lib/extras2.js';
 import { scanVisible } from './Cashier.jsx';
+import { roleOf } from '../lib/role.js';
 import { useState } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { ShieldCheck, KeyRound, Trash2, Sun, Moon, Smartphone, Volume2, Vibrate, Type, Download, Upload, AlertTriangle, ChevronDown, Lock, Wallet, BarChart3, Settings, Ban, DoorOpen, Database } from 'lucide-react';
@@ -127,7 +128,7 @@ export function Appearance() {
       <div className="row gap8" style={{ flexWrap: 'wrap' }}>
         {Object.entries(BRANDS).map(([k, b]) => (
           <button key={k} onClick={() => { fx('tap'); set({ brand: k }); }} className="col" style={{ alignItems: 'center', gap: 4, width: 62 }}>
-            <span style={{ width: 44, height: 44, borderRadius: 22, background: `linear-gradient(150deg, ${b.l[1]}, ${b.l[2]})`, boxShadow: (s.brand || 'green') === k ? '0 0 0 3px var(--bg), 0 0 0 5.5px ' + b.l[0] : 'var(--shadow)', display: 'grid', placeItems: 'center' }}>{(s.brand || 'green') === k && <Check size={20} color="#fff" />}</span>
+            <span style={{ width: 44, height: 44, borderRadius: 22, background: `linear-gradient(150deg, ${b.l[1]}, ${b.l[2]})`, boxShadow: (s.brand || (roleOf() === 'owner' ? 'purple' : 'green')) === k ? '0 0 0 3px var(--bg), 0 0 0 5.5px ' + b.l[0] : 'var(--shadow)', display: 'grid', placeItems: 'center' }}>{(s.brand || (roleOf() === 'owner' ? 'purple' : 'green')) === k && <Check size={20} color="#fff" />}</span>
             <span className="tiny bold">{b.name}</span>
           </button>))}
       </div>

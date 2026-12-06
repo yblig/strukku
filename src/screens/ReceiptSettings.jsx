@@ -5,6 +5,7 @@ import { toast, nav, confirmDialog } from '../ui.js';
 import { fx } from '../lib/fx.js';
 import { buildSaleReceipt, buildTestReceipt, isTableStyle } from '../lib/receipt.js';
 import { receiptNo } from '../store.js';
+import { roleOf } from '../lib/role.js';
 import { printBlocks, usePrinter } from '../lib/printer.js';
 import { pickFile, readDataUrl, resizeImage } from '../lib/share.js';
 import { Page, Field, Toggle, Seg, ReceiptPaper, Sheet } from '../components/ui.jsx';
@@ -50,25 +51,16 @@ export default function ReceiptSettings() {
         <div style={{ position: 'absolute', left: 0, right: 0, bottom: 0, height: 70, background: 'linear-gradient(transparent, var(--bg2))', display: 'flex', alignItems: 'flex-end', justifyContent: 'center', paddingBottom: 10 }}><span className="tag gray" style={{ background: 'var(--surface)' }}>Ketuk untuk lihat penuh</span></div>
       </div>
 
-      <div className="section-title">Identitas toko</div>
-      <div className="card">
-        <Field label="Nama toko / usaha"><input className="input" value={s.storeName} onChange={e => set({ storeName: e.target.value })} placeholder="Contoh: Warung Bu Ani" /></Field>
-        <Field label="Alamat"><textarea className="input" style={{ minHeight: 70 }} value={s.address} onChange={e => set({ address: e.target.value })} placeholder="Jl. Melati No. 5, Banjarmasin" /></Field>
-        <Field label="No. telepon / WhatsApp"><input className="input" inputMode="tel" value={s.phone} onChange={e => set({ phone: e.target.value })} placeholder="08xxxxxxxxxx" /></Field>
-        <Field label="Teks tambahan di atas (opsional)" hint="Misal: jam buka, Instagram, atau slogan"><input className="input" value={s.header} onChange={e => set({ header: e.target.value })} placeholder="Buka setiap hari 07.00 - 21.00" /></Field>
-      </div>
+      <div className="section-title">Data perusahaan</div>
+      <button className="card row" style={{ width: '100%', textAlign: 'left', gap: 12 }} onClick={() => nav.push('company')}>
+        <div style={{ width: 52, height: 52, borderRadius: 14, background: '#fff', border: '1px solid var(--line)', display: 'grid', placeItems: 'center', overflow: 'hidden', flex: 'none' }}>{st.logo ? <img src={st.logo} alt="" style={{ width: '100%', height: '100%', objectFit: 'contain' }} /> : <ImagePlus size={22} color="var(--muted)" />}</div>
+        <div className="grow" style={{ minWidth: 0 }}><div className="bold ellipsis">{s.storeName}</div><div className="tiny muted ellipsis">{[s.address, s.phone].filter(Boolean).join(' · ') || 'Logo, alamat, kontak, website'}</div>
+          <div className="tiny bold prim">{roleOf() === 'kasir' ? '🔒 Diubah di aplikasi Owner' : 'Ubah logo, nama, alamat, kontak →'}</div></div>
+      </button>
 
-      <div className="section-title">Logo</div>
+      <div className="section-title">Logo di struk</div>
       <div className="card">
-        <div className="row gap12">
-          <div style={{ width: 76, height: 76, borderRadius: 18, background: '#fff', border: '1.5px dashed var(--line)', display: 'grid', placeItems: 'center', overflow: 'hidden', flex: 'none' }}>
-            {st.logo ? <img src={st.logo} alt="logo" style={{ width: '100%', height: '100%', objectFit: 'contain' }} /> : <ImagePlus size={28} color="var(--muted)" />}
-          </div>
-          <div className="grow col gap8">
-            <button className="btn soft sm" onClick={pickLogo}><ImagePlus size={18} /> {st.logo ? 'Ganti logo' : 'Pilih logo dari galeri'}</button>
-            {st.logo && <button className="btn ghost sm" style={{ color: 'var(--expense)' }} onClick={() => { st.setLogo(null); fx('remove'); }}><Trash2 size={18} /> Hapus logo</button>}
-          </div>
-        </div>
+        {!st.logo && <div className="small muted">Belum ada logo. Pasang di Data perusahaan.</div>}
         {st.logo && <>
           <Row title="Tampilkan logo di struk"><Toggle on={s.showLogo} onChange={v => set({ showLogo: v })} /></Row>
           <Field label={`Lebar logo: ${s.logoWidth}%`}>

@@ -67,7 +67,7 @@ export const DEFAULT_SETTINGS = {
   shortcuts: true,
   // ---- v1.5 ----
   numFormat: 'date', numDigits: 4,
-  brand: 'green', tts: false, confetti: true, fullscreen: false, compactReceipt: false, scanBtn: 'auto', groupDisc: {}, lostDays: 30
+  brand: '', tts: false, confetti: true, fullscreen: false, compactReceipt: false, scanBtn: 'auto', groupDisc: {}, lostDays: 30
 };
 
 export const WA_DEFAULTS = {

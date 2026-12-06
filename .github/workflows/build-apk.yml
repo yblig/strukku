@@ -75,6 +75,8 @@ jobs:
           FILES=""
           for ROLE in kasir owner; do
             if [ "$ROLE" = kasir ]; then ID=com.yblig.strukku; NAME="StrukKu Kasir"; else ID=com.yblig.strukku.owner; NAME="StrukKu Owner"; fi
+            # ikon khusus Owner (ungu + mahkota); Kasir pakai ikon hijau bawaan
+            if [ "$ROLE" = owner ]; then cp -r android/owner-res/mipmap-* android/app/src/main/res/; fi
             VITE_ROLE=$ROLE npm run build
             npx cap sync android
             (cd android && ./gradlew assembleRelease --no-daemon --stacktrace -PappId="$ID" -PappName="$NAME")

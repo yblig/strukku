@@ -76,8 +76,9 @@ function storeHead(b, s, hasLogo) {
   if (s.showLogo && hasLogo) b.logo();
   if (s.storeName) b.text(s.storeName, { align: 'c', big: true, bold: true });
   if (s.address) b.text(s.address, { align: 'c' });
-  if (s.phone) b.text('Telp/WA ' + s.phone, { align: 'c' });
   if (s.header) b.text(s.header, { align: 'c' });
+  if (s.phone) b.text('Telp/WA ' + s.phone, { align: 'c' });
+  if (s.showWebOnReceipt !== false) { const web = [s.website, s.instagram && (s.instagram.startsWith('@') ? s.instagram : '@' + s.instagram)].filter(Boolean).join(' | '); if (web) b.text(web, { align: 'c' }); }
 }
 
 // "auto" = laundry pakai model tabel (seperti nota laundry), usaha lain model daftar

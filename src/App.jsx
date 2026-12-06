@@ -4,6 +4,7 @@ import { Home as HomeIcon, ReceiptText, ShoppingBag, Wallet, LayoutGrid, Washing
 import { useRole, roleOf } from './lib/role.js';
 import { startAutoSync, linked } from './lib/sync.js';
 import { SyncSettings, OwnerConnect } from './screens/SyncScreen.jsx';
+import Company from './screens/Company.jsx';
 import { Capacitor } from '@capacitor/core';
 import { StatusBar, Style } from '@capacitor/status-bar';
 import { useStore } from './store.js';
@@ -38,7 +39,7 @@ const PAGES = {
   extras: ExtrasHub, vouchers: Vouchers, loyalty: Loyalty, laundryOpts: LaundryOpts, payInfo: PayInfo, waTemplates: WaTemplates,
   budgets: Budgets, bills: Bills, payables: Payables, calendar: SalesCalendar, birthdays: Birthdays, broadcast: Broadcast,
   importCustomers: ImportCustomers, todos: Todos, activity: Activity, search: GlobalSearch, recap: DailyRecap, stale: StaleOrders,
-  sync: SyncSettings, display: CustomerDisplay, promos: Promos, pickups: Pickups, route: DeliveryRoute, lost: LostCustomers, insights: Insights, pricelist: PriceList, complaints: Complaints
+  sync: SyncSettings, company: Company, display: CustomerDisplay, promos: Promos, pickups: Pickups, route: DeliveryRoute, lost: LostCustomers, insights: Insights, pricelist: PriceList, complaints: Complaints
 };
 const TABS = { home: Home, history: History, cashier: Cashier, finance: Finance, menu: Menu, orders: () => <Orders asTab />, reports: () => <Reports asTab />, customers: () => <Customers asTab /> };
 
@@ -61,7 +62,7 @@ function useTheme() {
     }
   }, [dark, big]);
   const brand = useStore(s => s.settings.brand);
-  useEffect(() => { applyBrand(brand, dark); }, [brand, dark]);
+  useEffect(() => { applyBrand(brand || (roleOf() === 'owner' ? 'purple' : 'green'), dark); }, [brand, dark]);
   useEffect(() => { if (Capacitor.isNativePlatform() && useStore.getState().settings.fullscreen) setFullscreen(true); }, []);
   useEffect(() => { syncFx(); }, [sound, hap]);
 }
