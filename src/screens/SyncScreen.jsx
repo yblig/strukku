@@ -126,7 +126,7 @@ export function SyncSettings() {
           </div>
           {sy.error && <div className="small bold red mt8">⚠ {sy.error}</div>}
           {!!sy.pending && !sy.busy && <div className="tiny bold mt8" style={{ color: '#C27C00' }}>{sy.pending} perubahan menunggu dikirim</div>}
-          <div className="tiny muted mt8">Otomatis tiap 10 menit, saat aplikasi dibuka, dan saat ditutup. Ketuk Sinkron untuk langsung.</div>
+          <div className="tiny muted mt8">{role === 'kasir' ? 'Nota dikirim tiap 10 menit & saat aplikasi ditutup. Data dari owner dicek tiap 5 menit.' : 'Perubahan dikirim 15 detik setelah selesai mengubah. Data baru dicek tiap 5 menit & saat aplikasi dibuka.'} Ketuk Sinkron untuk langsung.</div>
         </div>
 
         {role !== 'owner' && <>

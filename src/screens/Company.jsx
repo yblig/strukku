@@ -8,12 +8,15 @@ import { fx } from '../lib/fx.js';
 import { Page, Field, Toggle } from '../components/ui.jsx';
 import { pickFile, readDataUrl, resizeImage } from '../lib/share.js';
 import { useRole } from '../lib/role.js';
+import { SyncBadge } from './SyncScreen.jsx';
+import { useSync, syncNow } from '../lib/sync.js';
+import { RefreshCw } from 'lucide-react';
 
 export const COMPANY_KEYS = ['storeName', 'header', 'address', 'phone', 'email', 'website', 'instagram', 'ownerName', 'nib', 'openHours', 'showWebOnReceipt'];
 
 export default function Company() {
   const st = useStore(); const s = st.settings; const set = st.setSettings;
-  const role = useRole(); const can = role !== 'kasir';
+  const role = useRole(); const can = role !== 'kasir'; const sy = useSync();
   const pickLogo = async () => {
     const f = await pickFile('image/*'); if (!f) return;
     try { const d = await readDataUrl(f); st.setLogo(await resizeImage(d, 600)); set({ showLogo: true }); fx('success'); toast('Logo dipasang'); }
@@ -33,6 +36,10 @@ export default function Company() {
         <Lock size={22} color="#C27C00" /><div className="small"><b>Dikunci untuk kasir.</b> Data ini diatur pemilik di aplikasi <b>StrukKu Owner</b> dan ikut berubah otomatis lewat sinkron.</div>
       </div>}
 
+      {sy.store && <div className="card row" style={{ gap: 10, marginBottom: 12, padding: '10px 14px', boxShadow: 'none', background: 'var(--bg2)' }}>
+        <div className="grow"><SyncBadge compact /><div className="tiny muted mt8">{can ? 'Terkirim otomatis 15 detik setelah selesai mengubah. Di HP kasir muncul paling lama 5 menit, atau tekan Sinkron di sana.' : 'Data baru dari owner dicek tiap 5 menit.'}</div></div>
+        <button className="btn sm primary" disabled={sy.busy} onClick={async () => { const r = await syncNow(); if (r.ok) { fx('success'); toast(can ? 'Terkirim ke HP kasir' : 'Data terbaru diambil'); } else toast(r.error, { type: 'error' }); }}><RefreshCw size={16} /> {can ? 'Kirim' : 'Ambil'}</button>
+      </div>}
       <div className="card" style={{ textAlign: 'center' }}>
         <div style={{ width: 110, height: 110, borderRadius: 26, background: '#fff', border: '1.5px dashed var(--line)', display: 'grid', placeItems: 'center', overflow: 'hidden', margin: '0 auto' }}>
           {st.logo ? <img src={st.logo} alt="logo" style={{ width: '100%', height: '100%', objectFit: 'contain' }} /> : <Store size={40} color="var(--muted)" />}

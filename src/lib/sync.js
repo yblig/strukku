@@ -173,16 +173,30 @@ function deviceName() {
 export function startAutoSync() {
   if (startAutoSync.on) return; startAutoSync.on = true;
   const role = () => useStore.getState().settings.role || 'full';
-  const tick = () => { if (!linked() || document.hidden) return; const p = diff().n; useSync.setState({ pending: p }); if (role() === 'owner' || p) syncNow({ quiet: true }); };
+  const sinceLast = () => Date.now() - (useSync.getState().last || 0);
+  // Kuota gratis Vercel Blob: ±2.000 tulis & 10.000 baca per bulan.
+  // - ambil data (baca) murah → semua HP cek tiap 5 menit selama aplikasi terbuka
+  // - kirim (tulis): owner jarang mengubah → dikirim 15 detik setelah berhenti mengubah;
+  //   kasir sering berubah (tiap nota) → dikumpulkan, dikirim paling cepat tiap 10 menit
   setTimeout(() => linked() && syncNow({ quiet: true }), 1500);
-  setInterval(tick, INTERVAL[role()] || INTERVAL.full);
-  // hitung perubahan tertunda untuk indikator
-  let t = 0; useStore.subscribe(() => { clearTimeout(t); t = setTimeout(() => { if (linked()) useSync.setState({ pending: diff().n }); }, 800); });
-  // jeda minimal supaya kuota gratis Vercel Blob (2.000 tulis & 10.000 baca per bulan) awet
-  const soon = () => Date.now() - (useSync.getState().last || 0) < (role() === 'owner' ? 60e3 : 3 * 60e3);
+  setInterval(() => {
+    if (!linked() || document.hidden) return;
+    const p = diff().n; useSync.setState({ pending: p });
+    if (p && role() === 'kasir' && sinceLast() < 10 * 60e3) return; // tunggu jatah kirim berikutnya
+    if (p || sinceLast() >= 5 * 60e3) syncNow({ quiet: true });
+  }, 60e3);
+  // hitung perubahan tertunda + kirim cepat untuk owner / mode lengkap
+  let t = 0, fast = 0;
+  useStore.subscribe(() => {
+    clearTimeout(t); t = setTimeout(() => { if (linked()) useSync.setState({ pending: diff().n }); }, 800);
+    if (role() !== 'kasir') { clearTimeout(fast); fast = setTimeout(() => { if (linked() && diff().n) syncNow({ quiet: true }); }, 15e3); }
+  });
   document.addEventListener('visibilitychange', () => {
-    if (!linked() || soon()) return;
-    if (document.hidden) { if (diff().n) syncNow({ quiet: true }); } else syncNow({ quiet: true });
+    if (!linked()) return;
+    // ditutup / pindah aplikasi: perubahan yang belum terkirim SELALU dikirim
+    if (document.hidden) { if (diff().n) syncNow({ quiet: true }); return; }
+    // dibuka lagi: ambil data terbaru (jeda 1 menit supaya tidak boros)
+    if (sinceLast() > 60e3) syncNow({ quiet: true });
   });
   window.addEventListener('online', () => linked() && syncNow({ quiet: true }));
 }
